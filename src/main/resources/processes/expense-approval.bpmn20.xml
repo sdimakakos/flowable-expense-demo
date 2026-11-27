@@ -6,7 +6,8 @@
                no  -> Manager review (user task) -> [approved ?]
                                                      yes -> Approved -> end
                                                      no  -> Rejected -> end
-  Variables: employee (String), amount (Number), description (String), approved (Boolean)
+  Variables: employee (String), amount (Number), description (String), approved (Boolean),
+             comment (String, optional, from the review form)
 -->
 <definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
              xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -32,8 +33,23 @@
                      flowable:expression="${expenseActions.autoApprove(execution)}"/>
         <sequenceFlow id="f4" sourceRef="autoApprove" targetRef="notifyApproved"/>
 
-        <!-- User task: waits until someone in the "managers" group completes it -->
-        <userTask id="managerReview" name="Review expense" flowable:candidateGroups="managers"/>
+        <!-- User task: waits until someone in the "managers" group completes it.
+             Its form is declared with form properties (the form support built into Flowable 7 Open Source):
+               - read-only fields show process variables to the manager (writable="false")
+               - writable fields are what the manager fills in; submitting the form completes the task
+             formKey is just a name the UI can use to pick a screen; Flowable doesn't interpret it.
+             Read/submit it with FormService: see TaskFormController.java (GET/POST /tasks/{id}/form). -->
+        <userTask id="managerReview" name="Review expense" flowable:candidateGroups="managers"
+                  flowable:formKey="expense-review">
+            <extensionElements>
+                <flowable:formProperty id="employee" name="Employee" type="string" writable="false"/>
+                <flowable:formProperty id="expenseType" name="Expense type" type="string" writable="false"/>
+                <flowable:formProperty id="amount" name="Amount" type="double" writable="false"/>
+                <!-- "true" / "false" from the form becomes a Boolean variable, read by the ${approved} gateway -->
+                <flowable:formProperty id="approved" name="Approve?" type="boolean" required="true"/>
+                <flowable:formProperty id="comment" name="Comment" type="string"/>
+            </extensionElements>
+        </userTask>
         <sequenceFlow id="f5" sourceRef="managerReview" targetRef="decision"/>
 
         <exclusiveGateway id="decision" name="Approved?"/>

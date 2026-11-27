@@ -84,6 +84,8 @@ The submitting employee is taken from the login, and the approving manager is re
 | GET | `/expenses/{id}` | One expense (by expense id) | owner or MANAGER |
 | GET | `/tasks?group=managers` | Open tasks for a group, each with its expense | MANAGER |
 | POST | `/tasks/{taskId}/complete` | Approve or reject (`{"approved": true/false}`) | MANAGER |
+| GET | `/tasks/{taskId}/form` | The task's form: fields, types, current values (see "Task forms") | MANAGER |
+| POST | `/tasks/{taskId}/form` | Submit the form; completes the task (`{"approved": "true", "comment": "OK"}`) | MANAGER |
 
 ## Run
 
@@ -174,6 +176,53 @@ Invoke-RestMethod http://localhost:8080/expenses -Headers $maria
 
 Watch the console for the `>>> Expense ... was APPROVED/REJECTED` log line.
 
+## Task forms (form properties)
+
+The "Review expense" task has a form, declared in the BPMN with `flowable:formProperty`:
+
+```xml
+<userTask id="managerReview" name="Review expense" flowable:candidateGroups="managers"
+          flowable:formKey="expense-review">
+    <extensionElements>
+        <flowable:formProperty id="employee" name="Employee" type="string" writable="false"/>
+        <flowable:formProperty id="expenseType" name="Expense type" type="string" writable="false"/>
+        <flowable:formProperty id="amount" name="Amount" type="double" writable="false"/>
+        <flowable:formProperty id="approved" name="Approve?" type="boolean" required="true"/>
+        <flowable:formProperty id="comment" name="Comment" type="string"/>
+    </extensionElements>
+</userTask>
+```
+
+How it works:
+1. Each property maps to a **process variable** with the same id (use `variable="..."` to map it to a different one).
+   `writable="false"` fields only show a value; writable ones are filled in by the user.
+2. `FormService.getTaskFormData(taskId)` returns the fields with their types and current values
+   (`GET /tasks/{id}/form`). Flowable doesn't draw anything: **the UI renders the form** from this.
+3. `FormService.submitTaskFormData(taskId, values)` (`POST /tasks/{id}/form`) checks required fields,
+   converts each string by its type (`"true"` → `Boolean`), stores the values as process variables and
+   **completes the task**. The `${approved}` gateway then reads the submitted value.
+4. `formKey` is only a name for the UI to choose a screen; Flowable doesn't interpret it.
+
+Types: `string`, `long`, `double`, `boolean`, `date` (with `datePattern`), `enum` (with `<flowable:value id=".." name=".."/>` choices).
+Other attributes: `required`, `readable`, `writable`, `default`, `expression`, `variable`.
+
+`TaskFormController.java` accepts **only the form's writable fields**: the engine would store any other key
+as a process variable, letting a caller overwrite e.g. `amount` or `decidedBy`. Tests: `TaskFormTest.java`.
+
+Flowable 7 Open Source has no separate form engine (`.form` files, form instances): that ended with 6.8.1
+and continues only in Flowable's commercial products. See [docs/flowable-form-engines-matrix.md](docs/flowable-form-engines-matrix.md).
+
+Try it, with the logins from "Try it" below:
+
+```powershell
+$p = Invoke-RestMethod -Method Post http://localhost:8080/expenses -Headers $nikos -ContentType 'application/json' `
+  -Body '{"expenseType":"ACCOMMODATION","amount":850,"description":"Conference hotel"}'
+$t = (Invoke-RestMethod http://localhost:8080/tasks?group=managers -Headers $maria) | Where-Object { $_.expense.id -eq $p.id }
+(Invoke-RestMethod "http://localhost:8080/tasks/$($t.taskId)/form" -Headers $maria).fields | Format-Table
+Invoke-RestMethod -Method Post "http://localhost:8080/tasks/$($t.taskId)/form" -Headers $maria `
+  -ContentType 'application/json' -Body '{"approved":"false","comment":"Over the hotel limit"}'
+```
+
 ## Key Flowable concepts in this demo
 
 | Concept | Where |
@@ -183,6 +232,7 @@ Watch the console for the `>>> Expense ... was APPROVED/REJECTED` log line.
 | Service task with `flowable:expression` | calls a Spring bean |
 | User task with `candidateGroups` | waits for a human; queried via `TaskService` |
 | `HistoryService` | inspect finished processes |
+| `flowable:formProperty` + `FormService` | a task form: fields declared in the BPMN, read and submitted via the engine |
 
 ## Next steps to explore
 
