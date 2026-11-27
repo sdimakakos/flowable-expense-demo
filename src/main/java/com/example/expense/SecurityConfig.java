@@ -64,6 +64,9 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/tasks/**").hasRole("MANAGER")
                 .requestMatchers(HttpMethod.POST, "/expenses").hasRole("EMPLOYEE")
+                // Form.io designs: anyone logged in can read them (to render), only managers can change them
+                .requestMatchers(HttpMethod.PUT, "/forms/**").hasRole("MANAGER")
+                .requestMatchers("/builder.html").hasRole("MANAGER")
                 .anyRequest().authenticated())
             // Browser: Spring's login page at /login, then a session cookie
             .formLogin(form -> form.defaultSuccessUrl("/", true))

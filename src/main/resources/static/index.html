@@ -19,11 +19,24 @@
     .APPROVED { color: #1b7a1b; font-weight: 600; }
     .REJECTED { color: #b00020; font-weight: 600; }
     .muted { color: #666; }
+    /* Form.io renders Bootstrap markup; this page doesn't load Bootstrap, so give its forms a light look */
+    .formio-host { margin-top: 12px; padding: 12px; background: #fafafa; border: 1px solid #eee; border-radius: 6px; }
+    .formio-host .form-group { margin-bottom: 12px; }
+    .formio-host label.col-form-label, .formio-host .field-label { display: block; font-weight: 600; margin-bottom: 4px; }
+    .formio-host .form-control { width: 100%; box-sizing: border-box; padding: 6px; margin: 0; }
+    .formio-host .form-check-inline { display: inline-block; margin-right: 16px; }
+    .formio-host .form-check-label { font-weight: normal; }
+    .formio-host .invalid-feedback, .formio-host .formio-errors, .formio-host .alert-danger { color: #b00020; }
+    .formio-host .alert-success { color: #1b7a1b; }
+    .formio-host .field-required:after { content: " *"; color: #b00020; }
   </style>
   <!-- React + Babel from a CDN: no Node.js or build step needed -->
   <script src="https://unpkg.com/react@18.3.1/umd/react.development.js"></script>
   <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js"></script>
   <script src="https://unpkg.com/@babel/standalone@7.24.7/babel.min.js"></script>
+  <!-- Form.io renderer (MIT): draws the task forms designed in builder.html -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/formiojs@4.21.7/dist/formio.full.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/formiojs@4.21.7/dist/formio.full.min.js"></script>
 </head>
 <body>
 <div id="root"></div>
@@ -56,6 +69,9 @@
       employee: 'Employee',
       approve: 'Approve',
       reject: 'Reject',
+      openForm: 'Open form',
+      closeForm: 'Close form',
+      formBuilder: 'Form builder',
       allExpenses: 'All expenses',
       myExpenses: 'My expenses',
       nothingYet: 'Nothing submitted yet.',
@@ -97,6 +113,9 @@
       employee: 'Υπάλληλος',
       approve: 'Έγκριση',
       reject: 'Απόρριψη',
+      openForm: 'Άνοιγμα φόρμας',
+      closeForm: 'Κλείσιμο φόρμας',
+      formBuilder: 'Σχεδίαση φορμών',
       allExpenses: 'Όλα τα έξοδα',
       myExpenses: 'Τα έξοδά μου',
       nothingYet: 'Δεν έχει υποβληθεί τίποτα ακόμη.',
@@ -119,8 +138,31 @@
         APPROVED: 'Εγκρίθηκε',
         REJECTED: 'Απορρίφθηκε',
       },
+      // Form.io forms: keyed by the English text in the form design (labels, option labels, messages).
+      // A label added in the builder shows in English until it is added here.
+      formio: {
+        'Employee': 'Υπάλληλος',
+        'Expense type': 'Τύπος',
+        'Amount': 'Ποσό',
+        'Decision': 'Απόφαση',
+        'Approve': 'Έγκριση',
+        'Reject': 'Απόρριψη',
+        'Comment': 'Σχόλιο',
+        'Complete review': 'Ολοκλήρωση ελέγχου',
+        'Travel': 'Ταξίδι',
+        'Meals': 'Γεύματα',
+        'Accommodation': 'Διαμονή',
+        'Equipment': 'Εξοπλισμός',
+        'Other': 'Άλλο',
+        'Please give a reason for rejecting': 'Δώστε αιτιολογία για την απόρριψη',
+        required: '{{field}}: υποχρεωτικό πεδίο',
+        error: 'Διορθώστε τα παρακάτω σφάλματα πριν την υποβολή.',
+        complete: 'Η υποβολή ολοκληρώθηκε',
+      },
     },
   };
+  // Form.io wants { el: {...}, en: {...} }
+  const formioI18n = Object.fromEntries(Object.entries(translations).map(([code, d]) => [code, d.formio || {}]));
   const languages = { en: 'English', el: 'Ελληνικά' };
 
   // Remember the chosen language in this browser (best effort: storage can be blocked)
@@ -230,9 +272,63 @@
     );
   }
 
-  // 2. Manager inbox -> GET /tasks?group=managers, POST /tasks/{id}/complete
-  function ManagerTasks({ tasks, onDecide }) {
+  // 2a. A task's Form.io form.
+  //   GET /tasks/{id}/form  -> formKey + BPMN form properties (the contract) with current values
+  //   GET /forms/{formKey}  -> the Form.io design for that key
+  //   POST /tasks/{id}/form -> only the writable properties, as strings; the server checks them and completes the task
+  function TaskForm({ taskId, onDone, onError }) {
+    const { lang } = useI18n();
+    const host = React.useRef(null);
+
+    useEffect(() => {
+      let form = null;
+      let cancelled = false;
+      (async () => {
+        try {
+          const meta = await api('GET', `/tasks/${taskId}/form`);
+          const design = await api('GET', `/forms/${meta.formKey}`);
+          if (cancelled) return;
+          const created = await Formio.createForm(host.current, design.schema, { language: lang, i18n: formioI18n });
+          if (cancelled) { created.destroy(); return; }
+          form = created;
+
+          // Pre-fill with the process variables (the server sends every value as a string)
+          const data = {};
+          meta.fields.forEach(f => {
+            if (f.value == null) return;
+            data[f.id] = (f.type === 'double' || f.type === 'long') ? Number(f.value) : f.value;
+          });
+          form.submission = { data };
+
+          form.on('submit', async submission => {
+            // Send only what the BPMN lets the user change; the rest (read-only fields, the button) stays out
+            const values = {};
+            meta.fields.filter(f => f.writable).forEach(f => {
+              const v = submission.data[f.id];
+              if (v !== undefined && v !== null && v !== '') values[f.id] = String(v);
+            });
+            try {
+              await api('POST', `/tasks/${taskId}/form`, values);
+              onDone();
+            } catch (e) {
+              onError(e);
+            }
+          });
+        } catch (e) {
+          if (!cancelled) onError(e);
+        }
+      })();
+      return () => { cancelled = true; if (form) form.destroy(); };
+    }, [taskId, lang]);
+
+    return <div className="formio-host" ref={host}></div>;
+  }
+
+  // 2. Manager inbox -> GET /tasks?group=managers, POST /tasks/{id}/complete (quick buttons) or the task's form
+  function ManagerTasks({ tasks, onDecide, onFormDone, onError }) {
     const { t, lang } = useI18n();
+    const [openTaskId, setOpenTaskId] = useState(null);
+    const openTask = tasks.find(task => task.taskId === openTaskId);
     return (
       <section>
         <h2>{t('managerTasks')} ({tasks.length})</h2>
@@ -254,12 +350,19 @@
                     <td>
                       <button onClick={() => onDecide(task.taskId, true)}>{t('approve')}</button>
                       <button onClick={() => onDecide(task.taskId, false)}>{t('reject')}</button>
+                      <button onClick={() => setOpenTaskId(openTaskId === task.taskId ? null : task.taskId)}>
+                        {openTaskId === task.taskId ? t('closeForm') : t('openForm')}
+                      </button>
                     </td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
+        )}
+        {openTask && (
+          <TaskForm key={openTask.taskId} taskId={openTask.taskId}
+                    onDone={() => { setOpenTaskId(null); onFormDone(); }} onError={onError} />
         )}
       </section>
     );
@@ -356,10 +459,12 @@
         <p>
           {t('signedInAs')} <b>{me.username}</b> ({me.roles.map(r => t(`roles.${r}`)).join(', ')}){' '}
           <button onClick={logout}>{t('logout')}</button>
+          {isManager && <> · <a href="/builder.html">{t('formBuilder')}</a></>}
         </p>
         {error && <p className="error">{error}</p>}
         {isEmployee && <SubmitForm types={types} onSubmitted={() => refresh()} onError={showError} />}
-        {isManager && <ManagerTasks tasks={tasks} onDecide={handleDecide} />}
+        {isManager && <ManagerTasks tasks={tasks} onDecide={handleDecide}
+                                    onFormDone={() => refresh()} onError={showError} />}
         <ExpenseList expenses={expenses} isManager={isManager} />
       </I18n.Provider>
     );

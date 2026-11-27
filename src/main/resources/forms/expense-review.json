@@ -1,0 +1,70 @@
+{
+  "display": "form",
+  "title": "Review expense",
+  "components": [
+    {
+      "type": "textfield",
+      "key": "employee",
+      "label": "Employee",
+      "input": true,
+      "disabled": true
+    },
+    {
+      "type": "select",
+      "key": "expenseType",
+      "label": "Expense type",
+      "input": true,
+      "disabled": true,
+      "dataSrc": "values",
+      "data": {
+        "values": [
+          { "label": "Travel", "value": "TRAVEL" },
+          { "label": "Meals", "value": "MEALS" },
+          { "label": "Accommodation", "value": "ACCOMMODATION" },
+          { "label": "Equipment", "value": "EQUIPMENT" },
+          { "label": "Other", "value": "OTHER" }
+        ]
+      }
+    },
+    {
+      "type": "number",
+      "key": "amount",
+      "label": "Amount",
+      "input": true,
+      "disabled": true,
+      "decimalLimit": 2,
+      "requireDecimal": true
+    },
+    {
+      "type": "radio",
+      "key": "approved",
+      "label": "Decision",
+      "input": true,
+      "inline": true,
+      "dataType": "string",
+      "values": [
+        { "label": "Approve", "value": "true" },
+        { "label": "Reject", "value": "false" }
+      ],
+      "validate": { "required": true }
+    },
+    {
+      "type": "textarea",
+      "key": "comment",
+      "label": "Comment",
+      "input": true,
+      "rows": 2,
+      "validate": {
+        "custom": "valid = (data.approved !== 'false' || (input && input.trim().length > 0)) ? true : 'Please give a reason for rejecting';"
+      }
+    },
+    {
+      "type": "button",
+      "key": "submit",
+      "label": "Complete review",
+      "action": "submit",
+      "theme": "primary",
+      "input": true
+    }
+  ]
+}

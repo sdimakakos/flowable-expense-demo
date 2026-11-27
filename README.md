@@ -14,6 +14,7 @@ Expense submitted -> amount <= 100? --yes--> Auto-approve -----------------> Not
 - Service task code: `ExpenseActions.java`
 - REST API: `ExpenseController.java`
 - Web UI: `src/main/resources/static/index.html` (React from a CDN, no build step) at http://localhost:8080
+- Form designer: `src/main/resources/static/builder.html` (Form.io), see "Designing task forms with Form.io"
 - Security: `SecurityConfig.java`, users and roles in the database (see below)
 - Expense records: the `expense` table (see below), via `ExpenseService` / `ExpenseRepository`
 
@@ -24,6 +25,7 @@ Expense submitted -> amount <= 100? --yes--> Auto-approve -----------------> Not
 | The expense itself: employee, type, amount, description, status, who decided and when | `expense` table | Flyway (`V3__create_expense_table.sql`), `ExpenseRepository` (plain SQL via `JdbcClient`) |
 | Users and roles | `app_user`, `app_role`, `app_user_role` | Flyway (`V1`, `V2`), Spring Security |
 | The process: where each expense is in the flow, open tasks, audit history | `act_*` tables | Flowable |
+| Form.io form designs, every saved version | `form_definition` table | Flyway (`V4__create_form_definition_table.sql`), `FormDefinitionRepository` |
 
 The process only carries what it needs: `expenseId` (link to the row), `amount` (read by the
 `${amount > 100}` gateway), `employee` and `expenseType` (for logs and possible routing by type).
@@ -45,6 +47,8 @@ To add a type:
        check (expense_type in ('TRAVEL', 'MEALS', 'ACCOMMODATION', 'EQUIPMENT', 'OTHER', 'TRAINING'));
    ```
 3. Add its label to every language in `index.html` (a missing label shows the code).
+4. Add it to the `expenseType` select in the review form (`src/main/resources/forms/expense-review.json`,
+   or in the builder) and its Greek label under `formio` in `index.html`.
 
 ## Users, roles and login (Spring Security)
 
@@ -86,6 +90,10 @@ The submitting employee is taken from the login, and the approving manager is re
 | POST | `/tasks/{taskId}/complete` | Approve or reject (`{"approved": true/false}`) | MANAGER |
 | GET | `/tasks/{taskId}/form` | The task's form: fields, types, current values (see "Task forms") | MANAGER |
 | POST | `/tasks/{taskId}/form` | Submit the form; completes the task (`{"approved": "true", "comment": "OK"}`) | MANAGER |
+| GET | `/forms` | Form keys the builder can open (built-in, saved, used in the BPMN) | anyone logged in |
+| GET | `/forms/{key}[?version=n]` | A Form.io design: `{formKey, version, schema}`, latest by default (0 = built-in) | anyone logged in |
+| GET | `/forms/{key}/contract` | The BPMN form properties for that key | anyone logged in |
+| PUT | `/forms/{key}` | Save a Form.io schema as a new version; returns `{formKey, version, warnings}` | MANAGER |
 
 ## Run
 
@@ -222,6 +230,47 @@ $t = (Invoke-RestMethod http://localhost:8080/tasks?group=managers -Headers $mar
 Invoke-RestMethod -Method Post "http://localhost:8080/tasks/$($t.taskId)/form" -Headers $maria `
   -ContentType 'application/json' -Body '{"approved":"false","comment":"Over the hotel limit"}'
 ```
+
+## Designing task forms with Form.io
+
+[Form.io](https://github.com/formio/formio.js) (open source, MIT) draws the task forms and gives managers a
+drag-and-drop builder. It sits **on top of** the form properties above, which stay the rules the server enforces:
+
+| | Defined in | Decides |
+|---|---|---|
+| **Contract** | BPMN `flowable:formProperty` | which fields exist, writable / required, types. Checked by `TaskFormController` on every submit. |
+| **Look** | Form.io design, by `formKey` | layout, labels, widgets, browser-side checks (e.g. "comment needed when rejecting") |
+
+How it fits together:
+
+```
+builder.html (Form.io builder) --PUT /forms/expense-review--> form_definition table (v1, v2, ...)
+                                                                     |
+index.html "Open form": GET /tasks/{id}/form  -> formKey + fields + current values
+                        GET /forms/{formKey}  -> latest Form.io design --> Form.io renders it, pre-filled
+                        submit                -> POST /tasks/{id}/form with ONLY the writable fields, as strings
+                                                 -> server checks against the BPMN, completes the task
+```
+
+- **Builder**: http://localhost:8080/builder.html (managers; there's a link on the main page). The right-hand panel
+  shows the BPMN contract for the chosen key. A field's **Property Name** (API tab) must equal a form property `id`.
+- **Saving** always creates a new version; the latest is used from then on, also for tasks already waiting.
+  Saving returns **warnings** when the design and the BPMN disagree: a required field missing, a field the BPMN
+  doesn't know (its value won't be saved), or a read-only field not marked Disabled. `FormDefinitionTest` covers this.
+- **Built-in default**: `src/main/resources/forms/expense-review.json`, used until a version is saved.
+  Older versions stay in the table: to go back, `PUT` an older schema again (e.g. the `schema` from
+  `GET /forms/expense-review?version=0`, the built-in one) so it becomes the newest version.
+- **Languages**: the Form.io labels are English in the design and translated in `index.html` (`translations.el.formio`).
+  A label you add in the builder shows in English until you add its translation there.
+- **Browser-side checks are UX only**: the "comment when rejecting" rule lives in the Form.io design, so the server
+  doesn't enforce it. Rules that must hold go in the BPMN form properties or the Java code.
+- The pages load Form.io, Bootstrap (builder only) and Font Awesome (builder only) from public CDNs.
+- The quick Approve / Reject buttons stay; they use `POST /tasks/{id}/complete` and skip the form.
+
+Try it: log in as `maria`, submit an expense over 100, click **Open form**, choose Reject without a comment
+(the form stops you), add one and complete. Then open **Form builder**, add e.g. a "Cost center" field: saving warns
+that `costCenter` isn't in the BPMN. Add `<flowable:formProperty id="costCenter" name="Cost center" type="string"/>`
+to the task, restart, and its value is stored as a process variable.
 
 ## Key Flowable concepts in this demo
 
