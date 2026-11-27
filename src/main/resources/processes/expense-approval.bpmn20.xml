@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Expense approval process
+    start -> [amount <= 100 ?]
+               yes -> Auto-approve ......................> Approved -> end
+               no  -> Manager review (user task) -> [approved ?]
+                                                     yes -> Approved -> end
+                                                     no  -> Rejected -> end
+  Variables: employee (String), amount (Number), description (String), approved (Boolean)
+-->
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+             xmlns:flowable="http://flowable.org/bpmn"
+             targetNamespace="http://example.com/expenses">
+
+    <process id="expenseApproval" name="Expense Approval" isExecutable="true">
+
+        <startEvent id="start" name="Expense submitted"/>
+        <sequenceFlow id="f1" sourceRef="start" targetRef="amountCheck"/>
+
+        <!-- Exclusive gateway: route on the amount -->
+        <exclusiveGateway id="amountCheck" name="Amount above 100?"/>
+        <sequenceFlow id="f2" sourceRef="amountCheck" targetRef="autoApprove">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${amount <= 100}]]></conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="f3" sourceRef="amountCheck" targetRef="managerReview">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${amount > 100}]]></conditionExpression>
+        </sequenceFlow>
+
+        <!-- Service task: calls the Spring bean "expenseActions" -->
+        <serviceTask id="autoApprove" name="Auto-approve"
+                     flowable:expression="${expenseActions.autoApprove(execution)}"/>
+        <sequenceFlow id="f4" sourceRef="autoApprove" targetRef="notifyApproved"/>
+
+        <!-- User task: waits until someone in the "managers" group completes it -->
+        <userTask id="managerReview" name="Review expense" flowable:candidateGroups="managers"/>
+        <sequenceFlow id="f5" sourceRef="managerReview" targetRef="decision"/>
+
+        <exclusiveGateway id="decision" name="Approved?"/>
+        <sequenceFlow id="f6" sourceRef="decision" targetRef="notifyApproved">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${approved}]]></conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="f7" sourceRef="decision" targetRef="notifyRejected">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${!approved}]]></conditionExpression>
+        </sequenceFlow>
+
+        <serviceTask id="notifyApproved" name="Notify: approved"
+                     flowable:expression="${expenseActions.notify(execution, 'APPROVED')}"/>
+        <sequenceFlow id="f8" sourceRef="notifyApproved" targetRef="endApproved"/>
+        <endEvent id="endApproved" name="Approved"/>
+
+        <serviceTask id="notifyRejected" name="Notify: rejected"
+                     flowable:expression="${expenseActions.notify(execution, 'REJECTED')}"/>
+        <sequenceFlow id="f9" sourceRef="notifyRejected" targetRef="endRejected"/>
+        <endEvent id="endRejected" name="Rejected"/>
+    </process>
+</definitions>

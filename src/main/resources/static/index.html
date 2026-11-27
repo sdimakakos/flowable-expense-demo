@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Expense Approval</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 960px; margin: 24px auto; padding: 0 16px; color: #222; }
+    h1 { font-size: 1.5rem; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    h1 .spacer { flex: 1; }
+    section { border: 1px solid #ddd; border-radius: 8px; padding: 16px; margin-bottom: 16px; overflow-x: auto; }
+    h2 { font-size: 1.1rem; margin-top: 0; }
+    input, select { padding: 6px; margin: 0 8px 8px 0; }
+    button { padding: 6px 12px; margin-right: 6px; cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 6px; border-bottom: 1px solid #eee; }
+    td.num, th.num { text-align: right; }
+    .error { color: #b00020; }
+    .APPROVED { color: #1b7a1b; font-weight: 600; }
+    .REJECTED { color: #b00020; font-weight: 600; }
+    .muted { color: #666; }
+  </style>
+  <!-- React + Babel from a CDN: no Node.js or build step needed -->
+  <script src="https://unpkg.com/react@18.3.1/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone@7.24.7/babel.min.js"></script>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+  const { useState, useEffect, createContext, useContext } = React;
+
+  // ---------------------------------------------------------------------------
+  // Translations. The backend only sends codes (expense types, statuses);
+  // every label the user sees comes from here.
+  // To add a language: add a block with the same keys. Missing keys fall back to English, then to the code.
+  // To add an expense type: add the enum constant in ExpenseType.java (+ migration) and a label under expenseType.
+  // ---------------------------------------------------------------------------
+  const translations = {
+    en: {
+      title: 'Expense Approval',
+      refresh: 'Refresh',
+      signedInAs: 'Signed in as',
+      logout: 'Log out',
+      loading: 'Loading…',
+      submitTitle: 'Submit an expense',
+      type: 'Type',
+      chooseType: 'Choose a type…',
+      amount: 'Amount',
+      description: 'Description',
+      submit: 'Submit',
+      submitHint: 'Amounts up to 100 are auto-approved; above 100 go to a manager.',
+      managerTasks: 'Manager tasks',
+      noTasks: 'No open tasks.',
+      employee: 'Employee',
+      approve: 'Approve',
+      reject: 'Reject',
+      allExpenses: 'All expenses',
+      myExpenses: 'My expenses',
+      nothingYet: 'Nothing submitted yet.',
+      status: 'Status',
+      submitted: 'Submitted',
+      decidedBy: 'Decided by',
+      auto: 'automatic',
+      notAllowed: 'Not allowed for your role',
+      requestFailed: 'Request failed',
+      roles: { EMPLOYEE: 'Employee', MANAGER: 'Manager' },
+      expenseType: {
+        TRAVEL: 'Travel',
+        MEALS: 'Meals',
+        ACCOMMODATION: 'Accommodation',
+        EQUIPMENT: 'Equipment',
+        OTHER: 'Other',
+      },
+      expenseStatus: {
+        SUBMITTED: 'Waiting for manager',
+        APPROVED: 'Approved',
+        REJECTED: 'Rejected',
+      },
+    },
+    el: {
+      title: 'Έγκριση εξόδων',
+      refresh: 'Ανανέωση',
+      signedInAs: 'Συνδεδεμένος ως',
+      logout: 'Αποσύνδεση',
+      loading: 'Φόρτωση…',
+      submitTitle: 'Υποβολή εξόδου',
+      type: 'Τύπος',
+      chooseType: 'Επιλέξτε τύπο…',
+      amount: 'Ποσό',
+      description: 'Περιγραφή',
+      submit: 'Υποβολή',
+      submitHint: 'Ποσά έως 100 εγκρίνονται αυτόματα· πάνω από 100 πηγαίνουν σε διευθυντή.',
+      managerTasks: 'Εργασίες διευθυντή',
+      noTasks: 'Δεν υπάρχουν ανοιχτές εργασίες.',
+      employee: 'Υπάλληλος',
+      approve: 'Έγκριση',
+      reject: 'Απόρριψη',
+      allExpenses: 'Όλα τα έξοδα',
+      myExpenses: 'Τα έξοδά μου',
+      nothingYet: 'Δεν έχει υποβληθεί τίποτα ακόμη.',
+      status: 'Κατάσταση',
+      submitted: 'Υποβλήθηκε',
+      decidedBy: 'Απόφαση από',
+      auto: 'αυτόματα',
+      notAllowed: 'Δεν επιτρέπεται για τον ρόλο σας',
+      requestFailed: 'Το αίτημα απέτυχε',
+      roles: { EMPLOYEE: 'Υπάλληλος', MANAGER: 'Διευθυντής' },
+      expenseType: {
+        TRAVEL: 'Ταξίδι',
+        MEALS: 'Γεύματα',
+        ACCOMMODATION: 'Διαμονή',
+        EQUIPMENT: 'Εξοπλισμός',
+        OTHER: 'Άλλο',
+      },
+      expenseStatus: {
+        SUBMITTED: 'Αναμένει διευθυντή',
+        APPROVED: 'Εγκρίθηκε',
+        REJECTED: 'Απορρίφθηκε',
+      },
+    },
+  };
+  const languages = { en: 'English', el: 'Ελληνικά' };
+
+  // Remember the chosen language in this browser (best effort: storage can be blocked)
+  function loadLanguage() {
+    try {
+      const saved = localStorage.getItem('lang');
+      if (saved && translations[saved]) return saved;
+    } catch (e) {}
+    const browser = (navigator.language || 'en').slice(0, 2);
+    return translations[browser] ? browser : 'en';
+  }
+  function saveLanguage(lang) {
+    try { localStorage.setItem('lang', lang); } catch (e) {}
+  }
+
+  // t('submit'), t('expenseType.TRAVEL'): current language -> English -> the key's last part (the code)
+  function makeT(lang) {
+    const lookup = (dict, key) => key.split('.').reduce((o, k) => (o == null ? undefined : o[k]), dict);
+    return key => lookup(translations[lang], key) ?? lookup(translations.en, key) ?? key.split('.').pop();
+  }
+
+  const I18n = createContext({ lang: 'en', t: makeT('en') });
+  const useI18n = () => useContext(I18n);
+
+  function formatAmount(value, lang) {
+    return new Intl.NumberFormat(lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
+  }
+  function formatDate(value, lang) {
+    return value ? new Date(value).toLocaleString(lang) : '';
+  }
+
+  // ---------------------------------------------------------------------------
+  // Backend calls
+  // ---------------------------------------------------------------------------
+
+  // Spring Security puts the CSRF token in this cookie; every POST must send it back as a header
+  function csrfToken() {
+    const m = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/);
+    return m ? decodeURIComponent(m[1]) : '';
+  }
+
+  class ApiError extends Error {
+    constructor(status, message) { super(message); this.status = status; }
+  }
+
+  async function api(method, url, body) {
+    const headers = {};
+    if (body) headers['Content-Type'] = 'application/json';
+    if (method !== 'GET') headers['X-XSRF-TOKEN'] = csrfToken();
+    const res = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined });
+    // Session expired: Spring Security redirects to its login page
+    if (res.redirected && new URL(res.url).pathname === '/login') {
+      window.location.href = '/login';
+      return new Promise(() => {});
+    }
+    if (!res.ok) {
+      let detail = '';
+      try { detail = (await res.json()).message || ''; } catch (e) {}
+      throw new ApiError(res.status, `${method} ${url} (${res.status}) ${detail}`.trim());
+    }
+    return res.json();
+  }
+
+  async function logout() {
+    await fetch('/logout', { method: 'POST', headers: { 'X-XSRF-TOKEN': csrfToken() } });
+    window.location.href = '/login?logout';
+  }
+
+  // ---------------------------------------------------------------------------
+  // Components
+  // ---------------------------------------------------------------------------
+
+  // 1. Submit a new expense -> POST /expenses (the employee is the logged-in user)
+  function SubmitForm({ types, onSubmitted, onError }) {
+    const { t } = useI18n();
+    const [expenseType, setExpenseType] = useState('');
+    const [amount, setAmount] = useState('');
+    const [description, setDescription] = useState('');
+
+    async function submit(e) {
+      e.preventDefault();
+      try {
+        await api('POST', '/expenses', { expenseType, amount: Number(amount), description });
+        setExpenseType(''); setAmount(''); setDescription('');
+        onSubmitted();
+      } catch (err) {
+        onError(err);
+      }
+    }
+
+    return (
+      <section>
+        <h2>{t('submitTitle')}</h2>
+        <form onSubmit={submit}>
+          <select value={expenseType} onChange={e => setExpenseType(e.target.value)} required aria-label={t('type')}>
+            <option value="" disabled>{t('chooseType')}</option>
+            {types.map(code => <option key={code} value={code}>{t(`expenseType.${code}`)}</option>)}
+          </select>
+          <input placeholder={t('amount')} aria-label={t('amount')} type="number" min="0" step="0.01"
+                 value={amount} onChange={e => setAmount(e.target.value)} required />
+          <input placeholder={t('description')} aria-label={t('description')}
+                 value={description} onChange={e => setDescription(e.target.value)} required />
+          <button type="submit">{t('submit')}</button>
+        </form>
+        <p><small className="muted">{t('submitHint')}</small></p>
+      </section>
+    );
+  }
+
+  // 2. Manager inbox -> GET /tasks?group=managers, POST /tasks/{id}/complete
+  function ManagerTasks({ tasks, onDecide }) {
+    const { t, lang } = useI18n();
+    return (
+      <section>
+        <h2>{t('managerTasks')} ({tasks.length})</h2>
+        {tasks.length === 0 ? <p>{t('noTasks')}</p> : (
+          <table>
+            <thead><tr>
+              <th>{t('employee')}</th><th>{t('type')}</th><th className="num">{t('amount')}</th>
+              <th>{t('description')}</th><th></th>
+            </tr></thead>
+            <tbody>
+              {tasks.map(task => {
+                const x = task.expense;   // null for tasks started before the expense table existed
+                return (
+                  <tr key={task.taskId}>
+                    <td>{x?.employee ?? '—'}</td>
+                    <td>{x ? t(`expenseType.${x.expenseType}`) : '—'}</td>
+                    <td className="num">{x ? formatAmount(x.amount, lang) : '—'}</td>
+                    <td>{x?.description ?? ''}</td>
+                    <td>
+                      <button onClick={() => onDecide(task.taskId, true)}>{t('approve')}</button>
+                      <button onClick={() => onDecide(task.taskId, false)}>{t('reject')}</button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </section>
+    );
+  }
+
+  // 3. Expenses from the expense table -> GET /expenses (employees: own; managers: all)
+  function ExpenseList({ expenses, isManager }) {
+    const { t, lang } = useI18n();
+    return (
+      <section>
+        <h2>{isManager ? t('allExpenses') : t('myExpenses')} ({expenses.length})</h2>
+        {expenses.length === 0 ? <p>{t('nothingYet')}</p> : (
+          <table>
+            <thead><tr>
+              {isManager && <th>{t('employee')}</th>}
+              <th>{t('type')}</th><th className="num">{t('amount')}</th><th>{t('description')}</th>
+              <th>{t('submitted')}</th><th>{t('status')}</th><th>{t('decidedBy')}</th>
+            </tr></thead>
+            <tbody>
+              {expenses.map(x => (
+                <tr key={x.id}>
+                  {isManager && <td>{x.employee}</td>}
+                  <td>{t(`expenseType.${x.expenseType}`)}</td>
+                  <td className="num">{formatAmount(x.amount, lang)}</td>
+                  <td>{x.description}</td>
+                  <td>{formatDate(x.createdAt, lang)}</td>
+                  <td className={x.status}>{t(`expenseStatus.${x.status}`)}</td>
+                  <td className="muted">{x.decidedBy ?? (x.status === 'SUBMITTED' ? '' : t('auto'))}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+    );
+  }
+
+  function App() {
+    const [lang, setLang] = useState(loadLanguage);
+    const t = makeT(lang);
+
+    // Only copies of what the backend returned
+    const [me, setMe] = useState(null);
+    const [types, setTypes] = useState([]);
+    const [expenses, setExpenses] = useState([]);
+    const [tasks, setTasks] = useState([]);
+    const [error, setError] = useState(null);
+
+    const isManager = me?.roles.includes('MANAGER');
+    const isEmployee = me?.roles.includes('EMPLOYEE');
+
+    useEffect(() => { document.documentElement.lang = lang; saveLanguage(lang); }, [lang]);
+
+    function showError(e) {
+      setError(e instanceof ApiError && e.status === 403 ? t('notAllowed') : `${t('requestFailed')}: ${e.message}`);
+    }
+
+    async function refresh(user = me) {
+      try {
+        if (user?.roles.includes('MANAGER')) setTasks(await api('GET', '/tasks?group=managers'));
+        setExpenses(await api('GET', '/expenses'));
+        setError(null);
+      } catch (e) {
+        showError(e);
+      }
+    }
+
+    useEffect(() => {
+      Promise.all([api('GET', '/me'), api('GET', '/expense-types')])
+        .then(([user, codes]) => { setMe(user); setTypes(codes); return refresh(user); })
+        .catch(showError);
+    }, []);
+
+    async function handleDecide(taskId, approved) {
+      try {
+        await api('POST', `/tasks/${taskId}/complete`, { approved });
+        await refresh();
+      } catch (e) {
+        showError(e);
+      }
+    }
+
+    if (!me) return error ? <p className="error">{error}</p> : <p>{t('loading')}</p>;
+
+    return (
+      <I18n.Provider value={{ lang, t }}>
+        <h1>
+          {t('title')} <button onClick={() => refresh()}>{t('refresh')}</button>
+          <span className="spacer"></span>
+          <select value={lang} onChange={e => setLang(e.target.value)} aria-label="Language">
+            {Object.entries(languages).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+          </select>
+        </h1>
+        <p>
+          {t('signedInAs')} <b>{me.username}</b> ({me.roles.map(r => t(`roles.${r}`)).join(', ')}){' '}
+          <button onClick={logout}>{t('logout')}</button>
+        </p>
+        {error && <p className="error">{error}</p>}
+        {isEmployee && <SubmitForm types={types} onSubmitted={() => refresh()} onError={showError} />}
+        {isManager && <ManagerTasks tasks={tasks} onDecide={handleDecide} />}
+        <ExpenseList expenses={expenses} isManager={isManager} />
+      </I18n.Provider>
+    );
+  }
+
+  ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>

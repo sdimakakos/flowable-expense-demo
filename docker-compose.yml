@@ -1,0 +1,56 @@
+# Local infrastructure for the demo.
+#
+#   PostgreSQL (for the "postgres" Spring profile):
+#     Start:  docker compose up -d
+#     Stop:   docker compose down          (keeps the data)
+#     Wipe:   docker compose down -v       (deletes ALL data, including designer models)
+#
+#   Flowable Modeler (optional, "designer" profile) at http://localhost:8081/flowable-ui
+#     Start:  docker compose --profile designer up -d
+#     Stop:   docker compose --profile designer down
+#
+# Demo credentials only - do not reuse them anywhere real.
+services:
+  postgres:
+    image: postgres:16
+    container_name: flowable-postgres
+    environment:
+      POSTGRES_DB: flowable
+      POSTGRES_USER: flowable
+      POSTGRES_PASSWORD: flowable
+    ports:
+      - "5432:5432"
+    volumes:
+      - flowable-pgdata:/var/lib/postgresql/data
+      # Runs only when the data volume is first created: adds the "flowable_ui" database
+      - ./docker/postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U flowable -d flowable"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Flowable UI 6.8.0: the last open-source Flowable Modeler (archived, unmaintained).
+  # Local use only. Stores its models in the separate "flowable_ui" database,
+  # never in the app's "flowable" database.
+  flowable-ui:
+    image: flowable/flowable-ui:6.8.0
+    container_name: flowable-ui
+    profiles: ["designer"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8081:8080"
+    environment:
+      SPRING_DATASOURCE_DRIVER-CLASS-NAME: org.postgresql.Driver
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/flowable_ui
+      SPRING_DATASOURCE_USERNAME: flowable
+      SPRING_DATASOURCE_PASSWORD: flowable
+      FLOWABLE_COMMON_APP_IDM-ADMIN_USER: admin
+      FLOWABLE_COMMON_APP_IDM-ADMIN_PASSWORD: test
+      FLOWABLE_COMMON_APP_IDM-ADMIN_FIRST-NAME: admin
+      FLOWABLE_COMMON_APP_IDM-ADMIN_LAST-NAME: admin
+
+volumes:
+  flowable-pgdata:
