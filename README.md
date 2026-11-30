@@ -97,6 +97,26 @@ The submitting employee is taken from the login, and the approving manager is re
 
 ## Run
 
+### Shortcuts: `run.ps1` (like `npm run`)
+
+```powershell
+.\run.ps1          # list the commands
+.\run.ps1 dev      # app on in-memory H2
+.\run.ps1 start    # PostgreSQL in Docker + app on it
+.\run.ps1 full     # PostgreSQL + Flowable Modeler + app
+.\run.ps1 test     # tests; extra args go to Maven, e.g. .\run.ps1 test -Dtest=TaskFormTest
+.\run.ps1 stop     # stop the containers, keep the data   (reset: delete the data, asks first)
+.\run.ps1 import   # / export: move the BPMN to and from the Modeler (scripts/designer.ps1)
+```
+
+It finds an installed JDK matching `<java.version>` in `pom.xml` and uses it for that run only,
+so the JDK on your PATH can stay as it is. If execution policy blocks it:
+`powershell -ExecutionPolicy Bypass -File .\run.ps1 dev`.
+
+The plain Maven and Docker commands below do the same, with `JAVA_HOME` pointing at the right JDK.
+
+### Plain commands
+
 ```bash
 mvn spring-boot:run      # or: mvn test  (process, security, expense table and transaction tests)
 ```
