@@ -1,6 +1,6 @@
 # Flowable Expense Approval Demo
 
-Spring Boot 3 + Flowable 7 (embedded engine) + H2 in-memory DB (default) or PostgreSQL (`postgres` profile). Java 21, Maven.
+Spring Boot 3 + Flowable 7 (embedded engine) + H2 in-memory DB (default) or PostgreSQL (`postgres` profile). Java 25 (LTS), Maven.
 
 ## The process
 
