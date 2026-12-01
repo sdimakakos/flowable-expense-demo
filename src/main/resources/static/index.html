@@ -68,7 +68,6 @@
       noTasks: 'No open tasks.',
       employee: 'Employee',
       approve: 'Approve',
-      reject: 'Reject',
       openForm: 'Open form',
       closeForm: 'Close form',
       formBuilder: 'Form builder',
@@ -112,7 +111,6 @@
       noTasks: 'Δεν υπάρχουν ανοιχτές εργασίες.',
       employee: 'Υπάλληλος',
       approve: 'Έγκριση',
-      reject: 'Απόρριψη',
       openForm: 'Άνοιγμα φόρμας',
       closeForm: 'Κλείσιμο φόρμας',
       formBuilder: 'Σχεδίαση φορμών',
@@ -272,10 +270,10 @@
     );
   }
 
-  // 2a. A task's Form.io form.
-  //   GET /tasks/{id}/form  -> formKey + BPMN form properties (the contract) with current values
-  //   GET /forms/{formKey}  -> the Form.io design for that key
-  //   POST /tasks/{id}/form -> only the writable properties, as strings; the server checks them and completes the task
+  // 2a. A task's Form.io form. The design is the only description of the form; the server checks it too.
+  //   GET /tasks/{id}/form  -> the task's design (the version pinned when the task was created),
+  //                            the current values, and which keys may be sent back
+  //   POST /tasks/{id}/form -> the editable values; the server checks them against the same design and completes the task
   function TaskForm({ taskId, onDone, onError }) {
     const { lang } = useI18n();
     const host = React.useRef(null);
@@ -285,27 +283,19 @@
       let cancelled = false;
       (async () => {
         try {
-          const meta = await api('GET', `/tasks/${taskId}/form`);
-          const design = await api('GET', `/forms/${meta.formKey}`);
+          const view = await api('GET', `/tasks/${taskId}/form`);
           if (cancelled) return;
-          const created = await Formio.createForm(host.current, design.schema, { language: lang, i18n: formioI18n });
+          const created = await Formio.createForm(host.current, view.schema, { language: lang, i18n: formioI18n });
           if (cancelled) { created.destroy(); return; }
           form = created;
-
-          // Pre-fill with the process variables (the server sends every value as a string)
-          const data = {};
-          meta.fields.forEach(f => {
-            if (f.value == null) return;
-            data[f.id] = (f.type === 'double' || f.type === 'long') ? Number(f.value) : f.value;
-          });
-          form.submission = { data };
+          form.submission = { data: view.data };   // pre-filled with the process variables
 
           form.on('submit', async submission => {
-            // Send only what the BPMN lets the user change; the rest (read-only fields, the button) stays out
+            // Send only the editable fields; read-only ones and the button stay out
             const values = {};
-            meta.fields.filter(f => f.writable).forEach(f => {
-              const v = submission.data[f.id];
-              if (v !== undefined && v !== null && v !== '') values[f.id] = String(v);
+            view.editable.forEach(key => {
+              const v = submission.data[key];
+              if (v !== undefined && v !== null && v !== '') values[key] = v;
             });
             try {
               await api('POST', `/tasks/${taskId}/form`, values);
@@ -324,7 +314,8 @@
     return <div className="formio-host" ref={host}></div>;
   }
 
-  // 2. Manager inbox -> GET /tasks?group=managers, POST /tasks/{id}/complete (quick buttons) or the task's form
+  // 2. Manager inbox -> GET /tasks?group=managers, POST /tasks/{id}/complete (quick approve) or the task's form.
+  //    Rejecting needs a reason (a rule in the form design), so it is done in the form.
   function ManagerTasks({ tasks, onDecide, onFormDone, onError }) {
     const { t, lang } = useI18n();
     const [openTaskId, setOpenTaskId] = useState(null);
@@ -349,7 +340,6 @@
                     <td>{x?.description ?? ''}</td>
                     <td>
                       <button onClick={() => onDecide(task.taskId, true)}>{t('approve')}</button>
-                      <button onClick={() => onDecide(task.taskId, false)}>{t('reject')}</button>
                       <button onClick={() => setOpenTaskId(openTaskId === task.taskId ? null : task.taskId)}>
                         {openTaskId === task.taskId ? t('closeForm') : t('openForm')}
                       </button>

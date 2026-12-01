@@ -23,7 +23,8 @@ import java.util.Map;
  *   GET  /expenses                 -> own expenses; managers see all
  *   GET  /expenses/{id}            -> one expense (owner or manager)
  *   GET  /tasks?group=managers     -> open tasks for a group, with their expense           (MANAGER)
- *   POST /tasks/{taskId}/complete  -> approve / reject                                     (MANAGER)
+ *   POST /tasks/{taskId}/complete  -> approve / reject, checked by the task's form          (MANAGER)
+ *                                     body: {"approved": true} or {"approved": false, "comment": "..."}
  */
 @RestController
 public class ExpenseController {
@@ -31,16 +32,19 @@ public class ExpenseController {
     private final ExpenseService expenseService;
     private final ExpenseRepository expenses;
     private final TaskService taskService;
+    private final TaskFormService taskForms;
 
-    public ExpenseController(ExpenseService expenseService, ExpenseRepository expenses, TaskService taskService) {
+    public ExpenseController(ExpenseService expenseService, ExpenseRepository expenses, TaskService taskService,
+                             TaskFormService taskForms) {
         this.expenseService = expenseService;
         this.expenses = expenses;
         this.taskService = taskService;
+        this.taskForms = taskForms;
     }
 
     /** An unknown expenseType value is rejected by JSON parsing with 400 Bad Request. */
     record ExpenseRequest(BigDecimal amount, ExpenseType expenseType, String description) {}
-    record Decision(boolean approved) {}
+    record Decision(Boolean approved, String comment) {}
 
     @GetMapping("/me")
     public Map<String, Object> me(Authentication auth) {
@@ -100,12 +104,17 @@ public class ExpenseController {
         }).toList();
     }
 
+    /**
+     * A shortcut for the task form: the same checks apply (e.g. rejecting needs a comment),
+     * because it goes through the task's Form.io design like POST /tasks/{id}/form.
+     */
     @PostMapping("/tasks/{taskId}/complete")
     public Map<String, Object> complete(@PathVariable String taskId, @RequestBody Decision decision,
                                         Authentication auth) {
-        // Who decided: on the task (act_hi_taskinst.assignee_) and, via "decidedBy", on the expense row
-        taskService.setAssignee(taskId, auth.getName());
-        taskService.complete(taskId, Map.of("approved", decision.approved(), "decidedBy", auth.getName()));
+        Map<String, Object> values = new LinkedHashMap<>();
+        if (decision.approved() != null) values.put("approved", decision.approved());
+        if (decision.comment() != null) values.put("comment", decision.comment());
+        taskForms.submit(taskId, values, auth.getName());
         return Map.of("completed", taskId, "approved", decision.approved(), "by", auth.getName());
     }
 

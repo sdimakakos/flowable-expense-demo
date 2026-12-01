@@ -41,7 +41,7 @@
       "label": "Decision",
       "input": true,
       "inline": true,
-      "dataType": "string",
+      "dataType": "boolean",
       "values": [
         { "label": "Approve", "value": "true" },
         { "label": "Reject", "value": "false" }
@@ -55,7 +55,14 @@
       "input": true,
       "rows": 2,
       "validate": {
-        "custom": "valid = (data.approved !== 'false' || (input && input.trim().length > 0)) ? true : 'Please give a reason for rejecting';"
+        "maxLength": 1000,
+        "json": {
+          "if": [
+            { "or": [ { "!==": [ { "var": "data.approved" }, false ] }, { "var": "data.comment" } ] },
+            true,
+            "Please give a reason for rejecting"
+          ]
+        }
       }
     },
     {

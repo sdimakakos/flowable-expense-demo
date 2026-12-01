@@ -70,7 +70,8 @@ class ExpenseTableTest {
         }
         assertNotNull(taskId);
         mvc.perform(post("/tasks/" + taskId + "/complete").with(httpBasic("maria", "demo"))
-                .contentType(MediaType.APPLICATION_JSON).content("{\"approved\":false}")).andExpect(status().isOk());
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"approved\":false,\"comment\":\"Book the train earlier\"}")).andExpect(status().isOk());
 
         Map<String, Object> row = row(id);
         assertEquals("REJECTED", row.get("status"));

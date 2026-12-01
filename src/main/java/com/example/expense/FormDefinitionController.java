@@ -12,9 +12,9 @@ import java.util.Map;
  * Form.io form designs, by the BPMN's formKey. See FormDefinitionService.
  *   GET /forms                       -> keys the builder can open                  (anyone logged in)
  *   GET /forms/{key}[?version=n]     -> {formKey, version, schema}; latest by default (anyone logged in)
- *   GET /forms/{key}/contract        -> the BPMN form properties for this key       (anyone logged in)
+ *   GET /forms/{key}/requirements    -> what the BPMN needs from this design         (anyone logged in)
  *   PUT /forms/{key}                 -> save the Form.io schema as a new version    (MANAGER, see SecurityConfig)
- *                                       returns {formKey, version, warnings}
+ *                                       returns {formKey, version, warnings}; 400 {message, errors} if refused
  */
 @RestController
 @RequestMapping("/forms")
@@ -41,9 +41,9 @@ public class FormDefinitionController {
         return m;
     }
 
-    @GetMapping("/{key}/contract")
-    public List<FormDefinitionService.ContractField> contract(@PathVariable String key) {
-        return forms.contract(key);
+    @GetMapping("/{key}/requirements")
+    public FormDefinitionService.Requirements requirements(@PathVariable String key) {
+        return forms.requirements(key);
     }
 
     @PutMapping("/{key}")

@@ -32,26 +32,33 @@ class FormDefinitionTest {
     @Autowired FormDefinitionService forms;
 
     @Test
-    void builtInReviewFormMatchesTheBpmn() throws Exception {
+    void builtInReviewFormPassesTheChecks() throws Exception {
         JsonNode form = body(get("/forms/expense-review").with(httpBasic("anna", "demo")), status().isOk());
         assertEquals(0, form.get("version").asInt(), "no saved version yet: built-in default");
         assertTrue(form.at("/schema/components").isArray());
 
-        assertEquals(List.of(), forms.check("expense-review", form.get("schema")),
-                "the shipped form should have no warnings");
+        FormDefinitionService.CheckResult check = forms.check("expense-review", form.get("schema"));
+        assertEquals(List.of(), check.errors());
+        assertEquals(List.of(), check.warnings());
+    }
+
+    /** The only thing taken from the BPMN: the variables its gateway reads right after the task. */
+    @Test
+    void requirementsComeFromTheGatewayAfterTheTask() throws Exception {
+        JsonNode req = body(get("/forms/expense-review/requirements").with(httpBasic("maria", "demo")), status().isOk());
+        assertTrue(req.get("usedInBpmn").asBoolean());
+        assertEquals("[\"approved\"]", req.get("processReads").toString());
+        assertTrue(req.get("serverOwned").toString().contains("\"amount\""));
+
+        assertFalse(body(get("/forms/not-in-bpmn/requirements").with(httpBasic("maria", "demo")), status().isOk())
+                .get("usedInBpmn").asBoolean());
     }
 
     @Test
-    void contractComesFromTheBpmnFormProperties() throws Exception {
-        JsonNode contract = body(get("/forms/expense-review/contract").with(httpBasic("maria", "demo")), status().isOk());
-        StringBuilder ids = new StringBuilder();
-        contract.forEach(f -> ids.append(ids.isEmpty() ? "" : ",").append(f.get("id").asText()));
-        assertEquals("employee,expenseType,amount,approved,comment", ids.toString());
-
-        JsonNode approved = contract.get(3);
-        assertTrue(approved.get("writable").asBoolean());
-        assertTrue(approved.get("required").asBoolean());
-        assertEquals("boolean", approved.get("type").asText());
+    void variablesAreFoundInConditionExpressions() {
+        java.util.Set<String> vars = new java.util.TreeSet<>();
+        FormDefinitionService.addVariables("${approved && amount > limit.max && bean.check(x) || 'text' == status}", vars);
+        assertEquals(java.util.Set.of("amount", "approved", "status", "x"), vars);
     }
 
     @Test
@@ -73,22 +80,32 @@ class FormDefinitionTest {
     }
 
     @Test
-    void savingWarnsAboutMismatchesWithTheBpmn() {
-        // "approved" (required) missing, "amount" editable although read-only, "foo" not in the BPMN
-        JsonNode schema = read("""
+    void designsTheServerCantEnforceAreRefused() throws Exception {
+        // "approved" missing (the gateway reads it), "amount" editable (server-owned), custom JavaScript on "foo"
+        String schema = """
                 {"components":[
                   {"type":"panel","key":"p","input":false,"components":[
                     {"type":"number","key":"amount","input":true},
-                    {"type":"textfield","key":"foo","input":true}]},
-                  {"type":"button","key":"submit","input":true}]}""");
+                    {"type":"textfield","key":"foo","input":true,"validate":{"custom":"valid = input.length > 2"}}]},
+                  {"type":"button","key":"submit","input":true}]}""";
 
-        List<String> warnings = forms.check("expense-review", schema);
-        assertEquals(3, warnings.size(), warnings.toString());
-        assertTrue(warnings.get(0).contains("'approved'"));
-        assertTrue(warnings.stream().anyMatch(w -> w.contains("'amount'") && w.contains("read-only")));
-        assertTrue(warnings.stream().anyMatch(w -> w.contains("'foo'")));
+        List<String> errors = forms.check("expense-review", read(schema)).errors();
+        assertEquals(3, errors.size(), errors.toString());
+        assertTrue(errors.stream().anyMatch(e -> e.contains("'approved'") && e.contains("gateway")));
+        assertTrue(errors.stream().anyMatch(e -> e.contains("'amount'") && e.contains("Disabled")));
+        assertTrue(errors.stream().anyMatch(e -> e.contains("'foo'") && e.contains("JavaScript")));
 
-        assertTrue(forms.check("not-in-bpmn", schema).get(0).contains("No start event or user task"));
+        JsonNode refused = body(save("expense-review", "maria", schema), status().isBadRequest());
+        assertEquals(3, refused.get("errors").size());
+        assertEquals(0, body(get("/forms/expense-review").with(httpBasic("maria", "demo")), status().isOk())
+                .get("version").asInt(), "nothing was saved");
+    }
+
+    @Test
+    void aKeyNoTaskUsesIsSavedWithAWarning() throws Exception {
+        String key = "test-" + UUID.randomUUID().toString().substring(0, 8);
+        JsonNode saved = body(save(key, "maria", MINIMAL_FORM), status().isOk());
+        assertTrue(saved.get("warnings").get(0).asText().contains("No user task or start event"));
     }
 
     @Test

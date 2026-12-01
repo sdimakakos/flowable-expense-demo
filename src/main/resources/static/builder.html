@@ -11,7 +11,6 @@
   <script src="https://cdn.jsdelivr.net/npm/formiojs@4.21.7/dist/formio.full.min.js"></script>
   <style>
     body { background: #f6f7f9; }
-    .contract td, .contract th { padding: .25rem .5rem; font-size: .85rem; }
     #builder { background: #fff; border: 1px solid #dee2e6; padding: 1rem; }
   </style>
 </head>
@@ -34,18 +33,26 @@
   <div class="row">
     <div class="col-lg-9 mb-3"><div id="builder"></div></div>
     <div class="col-lg-3">
+      <div class="card mb-3">
+        <div class="card-header"><strong>What the process needs</strong></div>
+        <div class="card-body p-2 small" id="requirements"></div>
+      </div>
       <div class="card">
-        <div class="card-header"><strong>BPMN contract</strong></div>
-        <div class="card-body p-2">
-          <p class="small text-muted mb-2">
-            The form properties for this key in the BPMN. A field's <b>Property Name</b> (API tab in the field
-            settings) must match an <code>id</code> here. The server only saves <b>writable</b> fields and
-            rejects the task if a <b>required</b> one is missing.
-          </p>
-          <table class="table table-sm contract mb-0">
-            <thead><tr><th>id</th><th>type</th><th></th></tr></thead>
-            <tbody id="contract"></tbody>
-          </table>
+        <div class="card-header"><strong>This design is the form</strong></div>
+        <div class="card-body p-2 small">
+          <p class="mb-2">The server checks every submission against this design: a field's <b>Property Name</b>
+            (API tab) becomes a process variable, <b>Required</b>, <b>Disabled</b> (= read-only) and the
+            validation settings are enforced on the server too.</p>
+          <p class="mb-1">Supported:</p>
+          <ul class="pl-3 mb-2">
+            <li>Text field, Text area, Email, Phone, URL, Date/Time, Number, Currency, Checkbox, Radio, Select (values listed in the form)</li>
+            <li>Radio / Select <b>Data Type</b>: Boolean or Number to store true/false or a number</li>
+            <li>Validation: Required, Min/Max length, Min/Max, Regular expression, <b>JSONLogic</b> rules
+              (operators: var, if, and, or, !, ==, !=, ===, !==, &lt;, &lt;=, &gt;, &gt;=, in)</li>
+            <li>Layout: panels, columns, tables, tabs</li>
+          </ul>
+          <p class="mb-0">Not supported (saving is refused): custom JavaScript, conditional show/hide,
+            calculated values, multiple values, other field types.</p>
         </div>
       </div>
     </div>
@@ -65,7 +72,11 @@ async function api(method, url, body) {
   if (method !== 'GET') headers['X-XSRF-TOKEN'] = csrfToken();
   const res = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined });
   if (res.redirected && new URL(res.url).pathname === '/login') { window.location.href = '/login'; return new Promise(() => {}); }
-  if (!res.ok) throw new Error(`${method} ${url} (${res.status})`);
+  if (!res.ok) {
+    const err = new Error(`${method} ${url} (${res.status})`);
+    try { err.errors = (await res.json()).errors; } catch (e) {}   // 400: what is wrong with the design
+    throw err;
+  }
   return res.json();
 }
 
@@ -97,15 +108,15 @@ async function open(key) {
   currentKey = key;
   showMessages('info', []);
 
-  const contract = await api('GET', `/forms/${key}/contract`);
-  document.getElementById('contract').innerHTML = contract.length ? contract.map(f => `
-      <tr title="${escapeHtml(f.name || '')}">
-        <td><code>${escapeHtml(f.id)}</code></td>
-        <td>${escapeHtml(f.type)}${Object.keys(f.values).length ? ': ' + Object.keys(f.values).map(escapeHtml).join(', ') : ''}</td>
-        <td>${f.writable ? (f.required ? '<span class="badge badge-danger">required</span>' : '<span class="badge badge-secondary">optional</span>')
-                         : '<span class="badge badge-light">read-only</span>'}</td>
-      </tr>`).join('')
-    : '<tr><td colspan="3" class="text-muted">No BPMN form properties use this key.</td></tr>';
+  const req = await api('GET', `/forms/${key}/requirements`);
+  const codes = list => list.map(v => `<code>${escapeHtml(v)}</code>`).join(', ');
+  document.getElementById('requirements').innerHTML = !req.usedInBpmn
+    ? '<p class="text-muted mb-0">No user task in the BPMN uses this key yet, so no task will show this form.</p>'
+    : `<p class="mb-2">${req.processReads.length
+          ? `The process decides what happens next with ${codes(req.processReads)}: each needs a <b>required</b>,
+             not Disabled field with that Property Name.`
+          : 'The process reads no form values right after this task.'}</p>
+       <p class="mb-0">Set by the server, so <b>Disabled</b> if shown: ${codes(req.serverOwned)}.</p>`;
 
   // Start from the latest design, or an empty form when the key has none yet
   let design = { version: 0, schema: { display: 'form', components: [] } };
@@ -125,9 +136,11 @@ async function save() {
     await loadKeys(currentKey);
     document.getElementById('versionInfo').textContent = `editing v${r.version}`;
     showMessages(r.warnings.length ? 'warning' : 'success',
-      [`Saved ${r.formKey} v${r.version}. New tasks and re-opened forms use it.`, ...r.warnings]);
+      [`Saved ${r.formKey} v${r.version}. Tasks created from now on use it; tasks already waiting keep their version.`,
+       ...r.warnings]);
   } catch (e) {
-    showMessages('danger', [e.message.includes('(403)') ? 'Only managers can save forms.' : e.message]);
+    if (e.errors && e.errors.length) showMessages('danger', ['Not saved:', ...e.errors]);
+    else showMessages('danger', [e.message.includes('(403)') ? 'Only managers can save forms.' : e.message]);
   }
 }
 

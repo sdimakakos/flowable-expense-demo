@@ -8,7 +8,7 @@ official feature table for this, so check details against the version you would 
 | Edition | Form technology | Status |
 |---|---|---|
 | Open Source **6.x** | Form engine: `.form` JSON definitions, `FormRepositoryService` / `FormService`, form instances | Last release **6.8.1**. Spring Boot 2 only. |
-| Open Source **7.x** (this demo uses 7.1.0) | **Form properties** declared in the BPMN (`flowable:formProperty`), read and submitted through the engine's `org.flowable.engine.FormService` | Built into the process engine |
+| Open Source **7.x** (this demo uses 7.1.0, with Form.io instead: see the end) | **Form properties** declared in the BPMN (`flowable:formProperty`), read and submitted through the engine's `org.flowable.engine.FormService` | Built into the process engine |
 | Open Source **7.x** | `formKey` on start events and user tasks | Just a name your UI can use to choose a screen |
 | Open Source **7.x** | `flowable-form-api` / `flowable-form-model` jars | Interfaces and model classes only, with **no engine** behind them. Flowable's Enterprise products implement them. |
 | Enterprise (Flowable Work, Design) | Its own form engine with a separate code base. Open Source forms don't carry over. | Commercial |
@@ -62,7 +62,14 @@ Checked on Maven Central: `flowable-form-engine`, `flowable-form-spring-configur
 
 - `submitTaskFormData` stores **any extra keys** sent with the form as process variables.
   A server that passes the request body straight through lets callers overwrite variables such as `amount`.
-  Accept only the form's writable fields (see `TaskFormController.java` in this demo).
+  Accept only the form's writable fields.
 - Values are submitted as strings and converted by type (`"true"` → `Boolean`, `"12.5"` → `Double`).
 - There is no form instance table. The submitted values become process variables, and history level `full`
   also keeps each submitted value as a historic detail.
+
+## What this demo does instead
+
+This demo started with form properties and then moved to **Form.io designs as the only description** of a task form:
+the BPMN keeps only `flowable:formKey`, the browser draws the design with Form.io, and the server checks submissions
+against the same design (`FormIoForm`, `TaskFormService`) before calling `TaskService.complete`. That avoids
+describing the fields twice (BPMN and Form.io). See "Task forms (Form.io)" in the README.

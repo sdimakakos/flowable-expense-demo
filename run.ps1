@@ -77,6 +77,9 @@ function Use-ProjectJdk {
 
 function Invoke-Native {
     param([string]$Exe, [string[]]$Arguments)
+    # Tools write warnings to stderr; in Windows PowerShell 5.1, with output redirected, each such line
+    # would count as an error and stop the script. Judge the tool by its exit code instead.
+    $ErrorActionPreference = 'Continue'
     & $Exe @Arguments
     if ($LASTEXITCODE -ne 0) { throw "$Exe $($Arguments -join ' ') failed (exit code $LASTEXITCODE)" }
 }
