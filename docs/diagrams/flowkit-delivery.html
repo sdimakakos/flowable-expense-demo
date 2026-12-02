@@ -122,17 +122,17 @@ ul.plain { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
         <text class="m" x="337" y="148">forms-core</text>
         <text class="m" x="337" y="166">forms-starter</text>
         <rect class="cell" x="490" y="106" width="150" height="74" rx="5"/>
-        <text class="m" x="502" y="130">taskforms-starter</text>
-        <text class="s" x="502" y="150">version pinning,</text>
-        <text class="s" x="502" y="166">form/process rules</text>
+        <text class="m" x="502" y="128">taskforms-starter</text>
+        <text class="phn" x="502" y="148">2b</text><text class="m" x="524" y="148">import-core</text>
+        <text class="m" x="524" y="166">import-starter</text>
         <rect class="cell" x="655" y="106" width="150" height="74" rx="5"/>
         <text class="m" x="667" y="130">steps-starter</text>
         <text class="s" x="667" y="150">@FlowStep, catalogue,</text>
         <text class="s" x="667" y="166">2 sample steps</text>
         <rect class="cell" x="820" y="106" width="150" height="74" rx="5"/>
         <text class="m" x="832" y="130">modeler-starter</text>
-        <text class="s" x="832" y="150">drafts, checks,</text>
-        <text class="s" x="832" y="166">publish, history</text>
+        <text class="s" x="832" y="150">drafts, checks, publish;</text>
+        <text class="s" x="832" y="166">imports open as drafts</text>
         <rect class="cell later" x="985" y="106" width="150" height="74" rx="5"/>
         <text class="m" x="997" y="130">admin-starter</text>
         <text class="s" x="997" y="150">instances, failed jobs,</text>
@@ -165,9 +165,10 @@ ul.plain { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
         <text class="t2" x="337" y="348">server-side checks</text>
         <text class="s" x="337" y="368">in any Spring Boot app</text>
         <rect class="cell key" x="490" y="306" width="150" height="84" rx="5"/>
-        <text class="t2" x="502" y="330">Replace hand-coded</text>
-        <text class="t2" x="502" y="348">forms, task by task</text>
-        <text class="ta" x="502" y="372">first real adoption</text>
+        <text class="t2" x="502" y="326">Replace hand-coded</text>
+        <text class="t2" x="502" y="342">forms task by task;</text>
+        <text class="t2" x="502" y="358">import Flowable 6 forms</text>
+        <text class="ta" x="502" y="380">first real adoption</text>
         <rect class="cell key" x="655" y="306" width="150" height="84" rx="5"/>
         <text class="t2" x="667" y="330">Reusable, tested</text>
         <text class="t2" x="667" y="348">steps in existing</text>
@@ -180,7 +181,8 @@ ul.plain { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
 
         <!-- parallel note -->
         <path class="edge dash" d="M235,392 v40 h495 v-38" marker-end="url(#b1)"/>
-        <text class="lbl" x="482" y="436" text-anchor="middle">phase 3 needs only phase 0, so it can run in parallel with phases 1–2</text>
+        <text class="lbl" x="482" y="436" text-anchor="middle">phase 3 needs only phase 0, so it can run in parallel with phases 1–2 and 2b</text>
+        <text class="s" x="160" y="462">2b: import from Flowable 6 (needs phases 1–2; converted forms, BPMN reused, proof by replay on staging)</text>
         <text class="s" x="985" y="420">Phase 6 and later:</text>
         <text class="s" x="985" y="438">DMN, release bundles,</text>
         <text class="s" x="985" y="456">Flowable 8 line, …</text>
@@ -190,7 +192,7 @@ ul.plain { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
 
   <section>
     <h2>How an existing project adopts it (after phase 2)</h2>
-    <p class="lead">Target: the first task switched over in under a day, with no change to the project's security or other screens. Tasks without a form key keep their hand-coded screens.</p>
+    <p class="lead">Target: the first task switched over in under a day, with no change to the project's security or other screens. Tasks without a form key keep their hand-coded screens. Installations on Flowable 6 upgrade the engine to 7 first; their forms are then imported in step 4 instead of drawn, and their BPMN is reused.</p>
     <div class="fig">
       <svg viewBox="0 0 1160 170" role="img" aria-label="Five adoption steps: add the BOM and modules; set roles and protected variables; give a task a form key; design its form in the builder; swap the screen for the TaskForm component. Steps three to five repeat for each further task.">
         <defs>
@@ -206,8 +208,8 @@ ul.plain { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
         <text class="stepn" x="494" y="50">3</text><text class="t2" x="512" y="50">Give the task a</text>
         <text class="m" x="512" y="70">flowable:formKey</text>
         <rect class="cell key" x="710" y="24" width="200" height="74" rx="6"/>
-        <text class="stepn" x="724" y="50">4</text><text class="t2" x="742" y="50">Design the form</text>
-        <text class="t2" x="742" y="70">in the builder</text>
+        <text class="stepn" x="724" y="50">4</text><text class="t2" x="742" y="50">Design the form, or</text>
+        <text class="t2" x="742" y="70">import it (Flowable 6)</text>
         <rect class="cell key" x="940" y="24" width="200" height="74" rx="6"/>
         <text class="stepn" x="954" y="50">5</text><text class="t2" x="972" y="50">Swap the screen for</text>
         <text class="m" x="972" y="70">&lt;TaskForm&gt;</text>
@@ -268,6 +270,8 @@ ul.plain { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
             <tr><td>Target projects use different databases</td><td>Migrations per supported database; confirm the list in phase 0</td></tr>
             <tr><td>Flowable 8 needs Spring Boot 4</td><td>Separate build line later (phase 6); projects stay on 7.x meanwhile</td></tr>
             <tr><td>Scope creep towards a full platform</td><td>Phase exit criteria; extensions only on a real requirement</td></tr>
+            <tr><td>Flowable 6 forms use fields the kit can't enforce yet (person pickers, uploads, expressions)</td><td>The conversion report marks them; handled by hand or by later modules, never silently weakened</td></tr>
+            <tr><td>Replay evidence depends on history level and a staging copy</td><td>Inventory records the level per installation; agree an anonymised staging copy early</td></tr>
           </tbody>
         </table>
       </div>
@@ -275,7 +279,9 @@ ul.plain { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
     <div>
       <h2>Decisions needed from engineering</h2>
       <ul class="plain">
-        <li>Which project pilots phases 1–2.</li>
+        <li>Which project pilots phases 1–2, and which Flowable 6 installation pilots the import (2b).</li>
+        <li>Who plans the engine upgrades from Flowable 6 to 7 (Spring Boot 2 → 3), a prerequisite for 2b.</li>
+        <li>Whether an anonymised copy of production can run in staging for the replay check.</li>
         <li>Which databases the target projects run (PostgreSQL, Oracle, SQL Server).</li>
         <li>How those projects authenticate: session login or tokens (JWT/OIDC).</li>
         <li>Where modules are published: internal Maven repository and npm registry.</li>

@@ -79,11 +79,11 @@ ul.plain { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
     <h2>Back-end modules and extension points</h2>
     <p class="lead">Arrows mean "depends on". Modules contribute to and consume extension points as Spring beans, so a module that isn't installed adds nothing and breaks nothing. The tag on each module shows whether it needs Flowable.</p>
     <div class="fig">
-      <svg viewBox="0 0 1180 570" role="img" aria-label="Five starters: forms, taskforms, steps, modeler and admin. Forms-starter depends on forms-core and flowkit-api and needs no Flowable. Taskforms builds on forms-starter. Taskforms, steps and modeler depend on flowkit-api, which holds four extension points: ModelValidationRule, FormDesignRule, FormCatalog and StepCatalog. Each module owns its own tables; Flowable's act tables are never changed.">
+      <svg viewBox="0 0 1180 690" role="img" aria-label="Five starters: forms, taskforms, steps, modeler and admin. Forms-starter depends on forms-core and flowkit-api and needs no Flowable. Taskforms builds on forms-starter. Taskforms, steps and modeler depend on flowkit-api, which holds five extension points: ModelValidationRule, FormDesignRule, FormCatalog, StepCatalog and ProcessDraftStore. The import modules convert Flowable 6 forms: import-core uses forms-core and no engine; import-starter uses import-core, forms-starter and flowkit-api. Each module owns its own tables; Flowable's act tables are never changed.">
         <defs>
           <marker id="c1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--muted)"/></marker>
         </defs>
-        <rect class="zone" x="10" y="10" width="1160" height="530" rx="8"/>
+        <rect class="zone" x="10" y="10" width="1160" height="650" rx="8"/>
         <text class="zl" x="26" y="30">HOST SPRING BOOT 3 APP · JAVA 17+</text>
 
         <!-- taskforms builds on forms-starter -->
@@ -144,47 +144,79 @@ ul.plain { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
         <text class="na" x="276" y="254">flowkit-api</text>
         <text class="s" x="372" y="254">extension points: interfaces only, no logic</text>
 
-        <rect class="xp" x="275" y="268" width="205" height="94" rx="5"/>
-        <text class="n" x="287" y="290">ModelValidationRule</text>
-        <text class="s" x="287" y="310">checks a draft BPMN</text>
-        <text class="s" x="287" y="328">from: modeler, steps, forms,</text>
-        <text class="s" x="287" y="344">taskforms · used by: publish</text>
+        <rect class="xp" x="275" y="268" width="165" height="94" rx="5"/>
+        <text class="n" x="285" y="290">ModelValidationRule</text>
+        <text class="s" x="285" y="310">checks a draft BPMN</text>
+        <text class="s" x="285" y="328">from: modeler, steps,</text>
+        <text class="s" x="285" y="344">forms, taskforms</text>
 
-        <rect class="xp" x="493" y="268" width="205" height="94" rx="5"/>
-        <text class="n" x="505" y="290">FormDesignRule</text>
-        <text class="s" x="505" y="310">checks a form before saving</text>
-        <text class="s" x="505" y="328">from: taskforms</text>
-        <text class="s" x="505" y="344">used by: forms-starter save</text>
+        <rect class="xp" x="449" y="268" width="165" height="94" rx="5"/>
+        <text class="n" x="459" y="290">FormDesignRule</text>
+        <text class="s" x="459" y="310">checks a form on save</text>
+        <text class="s" x="459" y="328">from: taskforms</text>
+        <text class="s" x="459" y="344">used by: forms save</text>
 
-        <rect class="xp" x="711" y="268" width="205" height="94" rx="5"/>
-        <text class="n" x="723" y="290">FormCatalog</text>
-        <text class="s" x="723" y="310">form keys and their fields</text>
-        <text class="s" x="723" y="328">from: forms-starter</text>
-        <text class="s" x="723" y="344">used by: modeler, taskforms</text>
+        <rect class="xp" x="623" y="268" width="165" height="94" rx="5"/>
+        <text class="n" x="633" y="290">FormCatalog</text>
+        <text class="s" x="633" y="310">form keys and fields</text>
+        <text class="s" x="633" y="328">from: forms-starter</text>
+        <text class="s" x="633" y="344">used by: modeler</text>
 
-        <rect class="xp" x="929" y="268" width="205" height="94" rx="5"/>
-        <text class="n" x="941" y="290">StepCatalog</text>
-        <text class="s" x="941" y="310">steps and parameter schemas</text>
-        <text class="s" x="941" y="328">from: steps-starter</text>
-        <text class="s" x="941" y="344">used by: modeler palette</text>
+        <rect class="xp" x="797" y="268" width="165" height="94" rx="5"/>
+        <text class="n" x="807" y="290">StepCatalog</text>
+        <text class="s" x="807" y="310">steps and parameters</text>
+        <text class="s" x="807" y="328">from: steps-starter</text>
+        <text class="s" x="807" y="344">used by: modeler</text>
 
-        <!-- row 3: database -->
-        <rect class="zone" x="30" y="410" width="1120" height="110" rx="6"/>
-        <text class="zl" x="46" y="432">DATABASE (THE APP'S OWN) · EACH MODULE SHIPS ITS OWN MIGRATIONS</text>
-        <rect class="tbl-chip" x="46" y="446" width="240" height="56" rx="4"/>
-        <text class="m" x="60" y="469">fk_form_definition</text>
-        <text class="s" x="60" y="489">forms-starter · design versions</text>
-        <rect class="tbl-chip" x="302" y="446" width="240" height="56" rx="4"/>
-        <text class="m" x="316" y="469">fk_process_model</text>
-        <text class="s" x="316" y="489">modeler-starter · drafts</text>
-        <rect class="tbl-chip" x="558" y="446" width="240" height="56" rx="4"/>
-        <text class="m" x="572" y="469">fk_publication</text>
-        <text class="s" x="572" y="489">modeler-starter · publish history</text>
-        <rect class="tbl-chip" x="814" y="446" width="320" height="56" rx="4" style="stroke-dasharray:4 3"/>
-        <text class="m" x="828" y="469">act_*</text>
-        <text class="s" x="828" y="489">Flowable's own; never changed by the kit</text>
+        <rect class="xp" x="971" y="268" width="165" height="94" rx="5"/>
+        <text class="n" x="981" y="290">ProcessDraftStore</text>
+        <text class="s" x="981" y="310">saves a BPMN draft</text>
+        <text class="s" x="981" y="328">from: modeler</text>
+        <text class="s" x="981" y="344">used by: import</text>
 
-        <text class="s" x="20" y="560">Dashed: phase 5, after the PoC. P1–P5: phase in which the module ships. The task variable formVersion (taskforms) lives in Flowable's tables.</text>
+        <!-- row 3: import from Flowable 6 -->
+        <rect class="box" x="30" y="400" width="200" height="96" rx="6"/>
+        <text class="n" x="44" y="424">import-core</text>
+        <text class="s" x="44" y="444">Flowable 6 form converter,</text>
+        <text class="s" x="44" y="460">reports, command line</text>
+        <rect class="tag-free" x="44" y="468" width="150" height="18" rx="9"/><text class="tg" x="119" y="481" text-anchor="middle">no Spring, no engine</text>
+        <text class="s" x="214" y="424" text-anchor="end">P2b</text>
+
+        <rect class="box" x="260" y="400" width="260" height="96" rx="6"/>
+        <text class="n" x="274" y="424">import-starter</text>
+        <text class="s" x="274" y="444">dry run, apply, replay verification;</text>
+        <text class="s" x="274" y="460">saves through forms-starter</text>
+        <rect class="tag-fl" x="274" y="468" width="84" height="18" rx="9"/><text class="tg" x="316" y="481" text-anchor="middle">Flowable 7.x</text>
+        <text class="m" x="372" y="481">/import</text>
+        <text class="s" x="504" y="424" text-anchor="end">P2b</text>
+
+        <line class="edge" x1="130" y1="398" x2="130" y2="352" marker-end="url(#c1)"/>
+        <line class="edge" x1="258" y1="448" x2="232" y2="448" marker-end="url(#c1)"/>
+        <line class="edge" x1="390" y1="398" x2="390" y2="378" marker-end="url(#c1)"/>
+        <text class="s" x="560" y="436">Converts .form JSON and formProperty XML into Form.io designs, keeping form keys</text>
+        <text class="s" x="560" y="454">and field IDs. BPMN is reused; only its form parts are rewritten. Imported processes</text>
+        <text class="s" x="560" y="472">become drafts through ProcessDraftStore when the modeller is installed.</text>
+
+        <!-- row 4: database -->
+        <rect class="zone" x="30" y="526" width="1120" height="110" rx="6"/>
+        <text class="zl" x="46" y="548">DATABASE (THE APP'S OWN) · EACH MODULE SHIPS ITS OWN MIGRATIONS</text>
+        <rect class="tbl-chip" x="46" y="562" width="200" height="56" rx="4"/>
+        <text class="m" x="58" y="585">fk_form_definition</text>
+        <text class="s" x="58" y="605">forms-starter · versions</text>
+        <rect class="tbl-chip" x="258" y="562" width="200" height="56" rx="4"/>
+        <text class="m" x="270" y="585">fk_process_model</text>
+        <text class="s" x="270" y="605">modeler-starter · drafts</text>
+        <rect class="tbl-chip" x="470" y="562" width="200" height="56" rx="4"/>
+        <text class="m" x="482" y="585">fk_publication</text>
+        <text class="s" x="482" y="605">modeler-starter · history</text>
+        <rect class="tbl-chip" x="682" y="562" width="200" height="56" rx="4"/>
+        <text class="m" x="694" y="585">fk_import_run</text>
+        <text class="s" x="694" y="605">import-starter · reports</text>
+        <rect class="tbl-chip" x="894" y="562" width="240" height="56" rx="4" style="stroke-dasharray:4 3"/>
+        <text class="m" x="906" y="585">act_*</text>
+        <text class="s" x="906" y="605">Flowable's own; kit never changes it</text>
+
+        <text class="s" x="20" y="680">Dashed: phase 5, after the PoC. P1–P5: phase in which the module ships. The task variable formVersion (taskforms) lives in Flowable's tables.</text>
       </svg>
     </div>
   </section>
@@ -303,6 +335,42 @@ sequenceDiagram
     </div>
   </section>
 
+  <section>
+    <h2>Importing Flowable 6 processes and forms</h2>
+    <p class="lead">One converter, two inputs, one output. Production is only read; verification runs on a staging copy after the engine upgrade to Flowable 7.</p>
+    <div class="fig">
+<pre class="mermaid">
+flowchart LR
+  subgraph In["Flowable 6 installation (read only)"]
+    BPMN["process.bpmn20.xml<br/>BPMN XML"]
+    FORM[".form files<br/>JSON"]
+    FP["flowable:formProperty<br/>inside the BPMN"]
+  end
+  subgraph Conv["import-core (offline)"]
+    C["converter"]
+    REP["report per form:<br/>exact · approximated · manual"]
+  end
+  subgraph Out["Kit on Flowable 7"]
+    FD["Form.io designs<br/>version 1, same form keys"]
+    PB["BPMN, form parts rewritten<br/>(formKey instead of formProperty)"]
+    DR["modeller drafts<br/>(when installed)"]
+    DEP["normal deployment<br/>(otherwise)"]
+  end
+  V["Verification on staging<br/>design check · same decisions ·<br/>replay of real data · end to end"]
+  FORM --> C
+  FP --> C
+  BPMN --> C
+  C --> REP
+  C --> FD
+  C --> PB
+  PB --> DR
+  PB --> DEP
+  FD --> V
+  PB --> V
+</pre>
+    </div>
+  </section>
+
   <section class="cols">
     <div>
       <h2>Decisions</h2>
@@ -320,6 +388,7 @@ sequenceDiagram
             <tr><td class="k">D8</td><td><code>fk_*</code> tables per module; <code>act_*</code> untouched</td><td>Changing <code>act_*</code>; model store (considered)</td></tr>
             <tr><td class="k">D9</td><td>Configurable base path and role mapping</td><td>Fixed paths and roles; kit-owned security</td></tr>
             <tr><td class="k">D10</td><td>Independent modules, one-way deps, one version (BOM)</td><td>All-in-one starter; separately versioned modules</td></tr>
+            <tr><td class="k">D11</td><td>Import Flowable 6 by conversion; BPMN reused; proof by replay</td><td>6.x form engine on 7; reading 6.x forms at run time; redrawing by hand</td></tr>
           </tbody>
         </table>
       </div>
@@ -340,6 +409,7 @@ sequenceDiagram
         <li>Databases to support (migrations per database).</li>
         <li>Session or token auth in host apps (how <code>@flowkit/client</code> sends credentials).</li>
         <li>Parameter schema format for steps: Java records with annotations, or JSON Schema.</li>
+        <li>Flowable 6 installations: form style per installation, start forms, history level (strength of the replay check).</li>
       </ul>
     </div>
   </section>

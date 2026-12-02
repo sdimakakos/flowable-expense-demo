@@ -16,6 +16,8 @@ Give our Flowable 7 applications what Flowable Enterprise sells as Design, witho
   switches tasks over one at a time; hand-coded task screens keep working meanwhile.
 - **Phased and modular**: delivered in phases; each phase releases independent, reusable modules that are useful
   before the later phases exist (section 9).
+- **Import from Flowable 6**: production installations keep their processes and get their existing forms converted
+  automatically, with proof on real data that the converted forms behave the same (D11, section 5).
 
 The PoC proves this in a new repository, starting from the form solution already working in `flowable_demo`.
 
@@ -28,6 +30,7 @@ The PoC proves this in a new repository, starting from the form solution already
 | Java 17 minimum (Flowable 7) | Compile the libraries for Java 17. Example app may use newer. |
 | React front ends, hand-coded task forms | Ship React components; let projects migrate task by task. |
 | Each project has its own users and security | The kit brings no users; it plugs into the project's Spring Security. |
+| Some production installations still run Flowable 6.x, with `.form` files or `flowable:formProperty` | An import converts their forms into Form.io designs; their BPMN is reused. Upgrading the engine to 7 (Spring Boot 2 → 3) is a prerequisite outside the kit. |
 
 ## 3. Key decisions
 
@@ -43,6 +46,7 @@ The PoC proves this in a new repository, starting from the form solution already
 | D8 | **Kit tables prefixed `fk_`**, created by migrations each module ships for its own tables (Flyway location; plain SQL for others); Flowable's schema is never changed | Flowable owns and upgrades `act_*`; no Flowable table exists for forms; one storage approach for all kit data | Changing `act_*` tables; Flowable's model store for drafts (considered); forms inside deployments (later, with release bundles) |
 | D9 | **Configurable REST base path** (default `/flowkit/api`) and roles mapped to the app's authorities | Fits any app's URL and security scheme | Fixed paths and roles |
 | D10 | **Independent modules** with one-way dependencies, joined through extension points, released under **one version** (BOM) | Phases ship usable modules; projects take only what they need; no compatibility matrix | One all-in-one starter; separately versioned modules or repositories |
+| D11 | **Import Flowable 6 by conversion**: forms (`.form` JSON or `formProperty` XML) become Form.io designs; BPMN is reused, with only its form parts rewritten; results are proved by replaying real task data | One form language in the kit; standard BPMN already runs on Flowable 7; evidence on real cases | Running the 6.x form engine on 7; reading 6.x forms at run time; redrawing every form by hand |
 
 Each decision is explained in full below: the problem, the reasoning, what it costs us, and why each alternative lost.
 
@@ -311,6 +315,42 @@ a little extra wiring code.
 - *Splitting everything from day one:* modules that always ship together may start as one and be split when a
   second consumer needs part of them.
 
+### D11. Import Flowable 6 processes and forms by conversion
+
+**Problem.** Production installations on Flowable 6.x have processes (BPMN XML) and forms in one of two styles:
+separate `.form` files (JSON, used by the 6.x form engine) or `flowable:formProperty` elements inside the BPMN (XML).
+They must move to the kit without redrawing everything, and we must prove the result behaves the same.
+
+**Reasoning.**
+
+- *BPMN needs no conversion.* It's a standard, and Flowable 7 runs Flowable 6 BPMN with the same `flowable:`
+  attributes. bpmn-js opens the same XML. Only the form parts change:
+  - with `.form` files, the BPMN already has `flowable:formKey` and stays as it is;
+  - with `formProperty`, the elements are removed and replaced by a `flowable:formKey` pointing at the converted design.
+- *One converter, two inputs, one output.* `.form` JSON and `formProperty` XML both become a Form.io design, the
+  only form language the kit enforces (D2). **Form keys and field IDs are kept**, so process variables, gateway
+  conditions and the app's own code don't change.
+- *Honest results.* Each form gets a report: converted exactly, approximated, or needs manual work (6.x field types the kit can't
+  enforce yet, such as person pickers, uploads or expression fields). The kit never silently weakens a rule (as in D2).
+- *Proof on real data.* Unit tests on samples aren't enough for production. The converted forms are checked in
+  four layers: design check, same accept/reject decisions as Flowable, replay of real historical submissions
+  and waiting tasks on a staging copy, end-to-end with user sign-off (section 5).
+- *Offline first.* The converter is plain Java with no engine, so it runs on files from a repository before the
+  engine upgrade. Only the replay needs a Flowable 7 staging environment.
+
+**Cost.** A mapping for each 6.x field type and attribute to maintain. A staging copy of production data for the
+replay. The engine upgrade from 6 to 7 remains a separate project.
+
+**Rejected alternatives.**
+
+- *Run the 6.x form engine on Flowable 7:* its last release is 6.8.1, built for Spring Boot 2 and `javax.*`, and
+  unmaintained. Mixing it into a Spring Boot 3 app is fragile and keeps a dead component alive.
+- *Read 6.x form files at run time with a second checker:* two form languages to enforce and to design forever, and
+  the business users would still have no builder for the old format.
+- *Redraw every form by hand in the builder:* slow, error-prone for large installations, and gives no evidence that
+  the new form enforces the same rules. It remains the fallback for forms the report marks as manual.
+- *Convert the BPMN into another format:* unnecessary. The standard format already runs on Flowable 7 and opens in bpmn-js.
+
 ## 4. Modules and dependencies
 
 ### Back-end modules (Maven, Java 17)
@@ -324,6 +364,8 @@ flowchart TD
   ST["flowkit-steps-starter"]
   MO["flowkit-modeler-starter"]
   AD["flowkit-admin-starter<br/>phase 5"]
+  IC["flowkit-import-core<br/>no Spring, no engine"]
+  IS["flowkit-import-starter"]
   FL[("Flowable 7")]
   FS --> FC
   FS --> API
@@ -334,6 +376,11 @@ flowchart TD
   MO --> API
   MO --> FL
   AD --> FL
+  IC --> FC
+  IS --> IC
+  IS --> FS
+  IS --> API
+  IS --> FL
 ```
 
 Arrows mean "depends on". No module depends on the modeller or on a module from a later phase.
@@ -346,6 +393,8 @@ Arrows mean "depends on". No module depends on the modeller or on a module from 
 | `flowkit-taskforms-starter` | 2 | Task form load/submit, server-owned variables, version pinning listener, rules joining forms to processes | forms-starter, Flowable 7.x | none (task variable `formVersion`) | ✅ Replaces hand-coded task screens; no modeller needed |
 | `flowkit-steps-starter` | 3 | `@FlowStep`, step registry, generic delegate `flowkitStep`, `/catalogue` REST | api, Flowable 7.x | none | ✅ Reusable, checked steps in hand-written BPMN |
 | `flowkit-modeler-starter` | 4 | Drafts, BPMN rules, publish, publish history, `/models` REST | api, Flowable 7.x | `fk_process_model`, `fk_publication` | ⚠️ Alone: flows of user tasks and gateways. Full value with steps and forms |
+| `flowkit-import-core` | 2b | Pure Java converter: Flowable 6 `.form` JSON and `formProperty` XML → Form.io designs; BPMN form-part rewrite; conversion report; command-line runner for batch conversion of files | forms-core, `flowable-bpmn-converter` (XML parsing only, no engine) | none | ✅ Converts files offline, even before the engine upgrade |
+| `flowkit-import-starter` | 2b (process drafts: 4) | `/import` REST: dry run, apply (forms saved as version 1; processes as modeller drafts when the modeller is installed, otherwise returned for the normal deployment), replay verification on staging | import-core, forms-starter, api, Flowable 7.x | `fk_import_run` | ✅ Imports and verifies in a running app |
 | `flowkit-admin-starter` | 5 | Instances, failed jobs, migrations, `/admin` REST | Flowable 7.x | none | ✅ Operations console |
 | `flowkit-bom` | 0 | One version for all modules | — | — | Import once per project |
 
@@ -357,6 +406,7 @@ Arrows mean "depends on". No module depends on the modeller or on a module from 
 | `FormDesignRule`: checks a form design before it's saved | taskforms ("required gateway variables present and editable", "server-owned variables read-only") | forms-starter's save |
 | `FormCatalog`: lists form keys and their fields | forms-starter | modeler (form picker), taskforms |
 | `StepCatalog`: lists steps and parameter schemas | steps-starter | modeler (palette and properties) |
+| `ProcessDraftStore`: saves a BPMN as a draft | modeler-starter | import-starter (imported processes become drafts; without the modeller, the import returns the BPMN instead) |
 
 This moves one piece of today's code: in `flowable_demo` the form save check reads the BPMN directly. In the kit,
 that check becomes a `FormDesignRule` in `taskforms`, so `forms-starter` stays free of Flowable.
@@ -479,6 +529,73 @@ Unchanged from `flowable_demo`: `GET /tasks/{id}/form` returns the pinned design
 `POST /tasks/{id}/form` checks the values against the same design, drops server-owned variables, stores the rest
 as process variables and completes the task.
 
+### Importing Flowable 6 processes and forms
+
+```mermaid
+flowchart LR
+  subgraph In["Flowable 6 installation (read only)"]
+    BPMN["process.bpmn20.xml<br/>BPMN XML"]
+    FORM[".form files<br/>JSON"]
+    FP["flowable:formProperty<br/>inside the BPMN"]
+  end
+  subgraph Conv["flowkit-import-core (offline)"]
+    C["converter"]
+    REP["report per form:<br/>exact · approximated · manual"]
+  end
+  subgraph Out["Kit on Flowable 7"]
+    FD["Form.io designs<br/>version 1, same form keys"]
+    PB["BPMN, form parts rewritten<br/>(formKey instead of formProperty)"]
+    DR["modeller drafts<br/>(when installed)"]
+    DEP["normal deployment<br/>(otherwise)"]
+  end
+  V["Verification on staging<br/>design check · same decisions ·<br/>replay of real data · end to end"]
+  FORM --> C
+  FP --> C
+  BPMN --> C
+  C --> REP
+  C --> FD
+  C --> PB
+  PB --> DR
+  PB --> DEP
+  FD --> V
+  PB --> V
+```
+
+**Steps.**
+
+1. **Inventory (read only).** Collect the BPMN and form files from the repository or from a copy of production
+   (Flowable's deployment resources). List the field types and attributes used, and the variables each gateway reads.
+2. **Convert (dry run).** The converter produces the Form.io designs, the rewritten BPMN and a report per form.
+   Nothing is saved.
+3. **Apply.** Forms are saved as version 1 under their existing form keys. Processes become modeller drafts if the
+   modeller is installed, or go through the project's normal deployment otherwise. Running instances of the old
+   versions continue unchanged.
+4. **Verify on staging** (a restored, anonymised copy of production, after the engine upgrade to 7):
+
+| Check | How | Pass condition |
+|---|---|---|
+| Design check | Every converted design goes through the normal save checks (`FormDesignRule`) | Accepted; every variable a gateway reads is present and editable |
+| Same decisions | Generated submissions per form (valid, missing required, wrong type, value not in list, read-only field changed). For `formProperty` sources, the same inputs also go through Flowable 7's own `FormService.submitTaskFormData` | The kit accepts and rejects exactly where Flowable does |
+| Replay | (a) every waiting task loads its current values into the converted form; (b) values submitted on past tasks (Flowable history) are re-checked against the converted form | All waiting tasks load; **no past submission is rejected**, or each difference is explained |
+| End to end | Tasks completed through `<TaskForm>`; a business user compares old and new screens | Same gateway outcomes, same variables and types; user sign-off |
+
+**Field mapping (summary).**
+
+| Flowable 6 | Form.io | Result |
+|---|---|---|
+| `text`, `multi-line-text`, `password` / `string` | Text field, text area, password | Exact |
+| `integer` / `long`; `decimal` / `double` | Number (whole numbers: no decimals) | Exact |
+| `boolean` | Checkbox or radio | Exact |
+| `dropdown`, `radio-buttons` / `enum` | Select, radio with the same values | Exact |
+| required, read-only (`writable="false"`), default, placeholder | Required, disabled, default value, placeholder | Exact |
+| `date` (with pattern) | Date field, stored as text as in the kit today | Approximated |
+| `expression`, `hyperlink`, headline / container | Read-only field or display element; panels for layout | Approximated, or manual for complex expressions |
+| `people`, `functional-group`, `upload` | No equivalent the server can enforce yet | Manual; candidates for later modules |
+
+The replay of past submissions depends on what Flowable's history kept: at history level `full`, each task's
+submitted values are stored; at lower levels only the latest variable values are, which weakens check (b). The
+inventory step records the level per installation.
+
 ## 6. Data model (kit tables)
 
 | Table | Module | Purpose | Key columns |
@@ -486,6 +603,7 @@ as process variables and completes the task.
 | `fk_form_definition` | forms-starter | Every saved Form.io design version | `form_key`, `form_version`, `schema_json`, `created_by`, `created_at` |
 | `fk_process_model` | modeler-starter | The current draft of each process | `model_key`, `draft_xml`, `updated_by`, `updated_at` |
 | `fk_publication` | modeler-starter | What was published, by whom, as which Flowable deployment | `model_key`, `deployment_id`, `process_definition_id`, `published_by`, `published_at` |
+| `fk_import_run` | import-starter | Each import or verification run with its report | `run_type` (dry run, apply, verify), `source`, `report_json`, `run_by`, `run_at` |
 
 Each module ships the migrations for its own tables, in its own Flyway location
 (`classpath:db/flowkit/forms`, `classpath:db/flowkit/modeler`). Pinned form versions stay as the task variable
@@ -506,6 +624,10 @@ An endpoint exists only when its module is installed.
 | modeler | POST | `/models/{key}/validate` | Check a draft without publishing | process designer |
 | modeler | POST | `/models/{key}/publish` | Check and deploy | process publisher |
 | modeler | GET | `/models/{key}/publications` | Publish history | process designer |
+| import | POST | `/import?dryRun=true` | Convert uploaded BPMN, `.form` files or a zip; return designs, rewritten BPMN and report | importer |
+| import | POST | `/import/apply` | Save converted forms (version 1) and processes (drafts or returned BPMN) | importer |
+| import | POST | `/import/verify` | Run the design, decision and replay checks; return the report | importer |
+| import | GET | `/import/runs[/{id}]` | Past runs and reports | importer |
 
 ## 8. Security
 
@@ -531,6 +653,9 @@ flowkit.steps.designer-role=PROCESS_DESIGNER                # steps-starter (who
 
 flowkit.modeler.designer-role=PROCESS_DESIGNER              # modeler-starter
 flowkit.modeler.publisher-role=PROCESS_ADMIN
+
+flowkit.import.role=PROCESS_ADMIN                           # import-starter
+flowkit.import.form-key-pattern={processKey}-{taskId}       # form keys created for formProperty tasks
 ```
 
 ## 9. Phases
@@ -543,13 +668,16 @@ waiting for the next phase.
 | **0. Foundation** | `flowkit-bom`, build, CI | Repository, Maven and npm builds, compatibility test matrix, example host app (back end and React front end) | CI green on the full matrix (criterion 5) | — |
 | **1. Forms** | `flowkit-api`, `forms-core`, `forms-starter`, `@flowkit/client`, `@flowkit/forms-react` (builder, renderer) | The `flowable_demo` form solution as modules, without Flowable | The `flowable_demo` form tests pass in the modules; an app with only `forms-starter` runs with no Flowable on its classpath | ✅ Form designer and server checks |
 | **2. Task forms** | `taskforms-starter`, `<TaskForm>` | Task forms, version pinning, the form/process rules | The example app's review task moves from a hand-coded screen to `<TaskForm>` in under a day (criterion 4) | ✅ **First real adoption:** replace hand-coded forms task by task |
+| **2b. Import from Flowable 6** | `import-core`, `import-starter` | Converter for `.form` JSON and `formProperty` XML, BPMN form-part rewrite, reports, apply, replay verification | A real Flowable 6 process of each style converts; criterion 7 on a staging copy | ✅ Production installations bring their forms instead of redrawing them |
 | **3. Step catalogue** | `steps-starter` | `@FlowStep`, the generic delegate, catalogue endpoint, two sample steps (send email, update record) | A hand-written BPMN runs catalogue steps; wrong parameters fail with a clear message | ✅ Developers use steps in hand-written BPMN |
-| **4. Process modeller** | `modeler-starter`, `@flowkit/bpmn-flowable`, `@flowkit/modeler-react` | Drafts, rules from all installed modules, publish, publish history | Criteria 2 and 3 | ✅ Analysts draw and publish flows |
+| **4. Process modeller** | `modeler-starter`, `@flowkit/bpmn-flowable`, `@flowkit/modeler-react` | Drafts, rules from all installed modules, publish, publish history; imported processes open as drafts | Criteria 2 and 3 | ✅ Analysts draw and publish flows |
 | **5. Admin** | `admin-starter`, `@flowkit/admin-react` | Running instances on the diagram, failed jobs and retries, version migration | Defined at the start of the phase | ✅ Operations |
 | **6. Extensions** | New modules as needed | DMN decision tables (dmn-js), release bundles, export/import between environments, git sync, Flowable 8 / Spring Boot 4 line, multi-tenancy, documents and templates, AI steps | Per extension | As needed |
 
-**The PoC covers phases 0 to 4.** Phase 3 depends only on phase 0, so it can run in parallel with phases 1 and 2.
-Phases 1 and 2 alone already solve the immediate need: projects with hand-coded forms get a form builder.
+**The PoC covers phases 0 to 4, including 2b.** Phase 3 depends only on phase 0, so it can run in parallel with
+phases 1 and 2. Phase 2b needs phases 1 and 2 (it saves forms and uses their checks) and can run in parallel with 3.
+Phases 1 and 2 alone already solve the immediate need: projects with hand-coded forms get a form builder. Phase 2b
+extends that to installations still on Flowable 6, once their engine is upgraded.
 
 ## 10. PoC repository layout
 
@@ -564,7 +692,10 @@ flowkit-poc/
 │   ├── flowkit-taskforms-starter/
 │   ├── flowkit-steps-starter/
 │   ├── flowkit-modeler-starter/
+│   ├── flowkit-import-core/
+│   ├── flowkit-import-starter/
 │   └── example-app/                        (Spring Boot 3 + Flowable 7: the "host project")
+├── samples/flowable6/                      (Flowable 6 processes with .form files and with formProperty)
 ├── frontend/
 │   ├── package.json                        (npm workspaces)
 │   ├── packages/
@@ -594,6 +725,13 @@ Spring Boot 3, React with a build step, one task still on a hand-coded screen.
    - an app with only the forms modules has no Flowable on its classpath;
    - an app with task forms but no modeller works fully;
    - removing a module removes its endpoints, tables and rules without errors in the others.
+7. **Import from Flowable 6:**
+   - a sample process with `.form` files and one with `formProperty` both convert, with a report listing every field;
+   - every converted design passes the design check;
+   - the kit makes the same accept/reject decisions as Flowable on generated submissions;
+   - on a staging copy of a production installation, every waiting task loads and no past submission is rejected
+     (or each difference is explained);
+   - the imported processes run unchanged on Flowable 7 with the converted forms.
 
 ## 12. Open questions
 
@@ -602,6 +740,10 @@ Spring Boot 3, React with a build step, one task still on a hand-coded screen.
 | Which databases do the target projects use (PostgreSQL, Oracle, SQL Server)? | Migrations (D8) |
 | Session login or tokens (JWT/OIDC) in the target projects? | How `@flowkit/client` sends credentials |
 | Which project adopts phases 1–2 first? | Real-world test of the adoption criterion |
+| Which installations are on Flowable 6, and which form style does each use (`.form` or `formProperty`)? | Scope of phase 2b, choice of the staging pilot |
+| Do those processes use start forms (forms on the start event)? | The kit renders task forms today; start forms would need a small addition |
+| Can a restored, anonymised copy of production run in staging? Which history level do they use? | Strength of the replay check (criterion 7) |
+| Who plans the engine upgrade from 6 to 7 (Spring Boot 2 → 3)? | Prerequisite for applying the import |
 | Is there an internal Maven repository and npm registry? | How projects consume the kit after the PoC |
 | Who are the designers: managers, analysts, both? Separate rights for publishing? | Roles (section 8) |
 | Do forms need languages other than English and Greek? | Translation approach in the components |
