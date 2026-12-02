@@ -2,6 +2,24 @@
 
 Spring Boot 3 + Flowable 7 (embedded engine) + H2 in-memory DB (default) or PostgreSQL (`postgres` profile). Java 25 (LTS), Maven.
 
+## Architecture
+
+![Architecture: clients call controllers through Spring Security; services use the embedded Flowable engine and share one database with it](docs/architecture.svg)
+
+The teal numbers follow one expense over 100 from submission to decision:
+
+1. An employee submits the expense from the Web UI (`POST /expenses`). The employee name comes from the login.
+2. `ExpenseService` inserts the `expense` row and starts `expenseApproval` **in one transaction**.
+3. The gateway sends amounts over 100 to the managers' "Review expense" task. On `TASK_CREATED`,
+   `FormVersionPinning` stores the current form version on the task.
+4. A manager opens the task form: `TaskFormService` returns the pinned Form.io design and the current values.
+5. On submit, the server checks the values against the same design, stores them as process variables and completes the task.
+6. The gateway reads `${approved}`; the notify step calls `ExpenseActions`, which updates the expense status.
+
+Separately, the Form builder saves new design versions to `form_definition` (`expense-review.json` is the built-in
+version 0), and the BPMN file is deployed at startup and can be edited in the optional Modeler via `designer.ps1`.
+The diagram is `docs/architecture.svg`; edit it by hand when the architecture changes.
+
 ## The process
 
 ```

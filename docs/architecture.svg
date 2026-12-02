@@ -1,0 +1,201 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 850" width="1240" height="850" role="img"
+     aria-label="Architecture of the Flowable expense approval demo: clients, Spring Security, controllers, services, embedded Flowable engine, Form.io task forms and the database.">
+  <style>
+    svg { --bg: #ffffff; --card: #ffffff; --ink: #18212c; --muted: #5a6574; --line: #b9c2ce; --accent: #0d7a6a; color: var(--muted); }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg: #0d1117; --card: #161b22; --ink: #e3e8ee; --muted: #97a2b2; --line: #3c4655; --accent: #3fc6af; }
+    }
+    .bg    { fill: var(--bg); }
+    .box   { fill: var(--card); stroke: var(--line); stroke-width: 1.2; }
+    .zone  { fill: none; stroke: var(--line); stroke-width: 1.2; }
+    .dash  { stroke-dasharray: 5 4; }
+    .engine { fill: none; stroke: var(--accent); stroke-width: 1.4; }
+    .edge  { fill: none; stroke: currentColor; stroke-width: 1.3; }
+    .edge.flow { stroke: var(--ink); stroke-width: 1.1; }
+    .t   { fill: var(--ink); font: 600 12.5px "Segoe UI", system-ui, -apple-system, sans-serif; }
+    .s   { fill: var(--muted); font: 400 11px "Segoe UI", system-ui, -apple-system, sans-serif; }
+    .m   { fill: var(--muted); font: 400 10.5px Consolas, ui-monospace, "SF Mono", monospace; }
+    .zl  { fill: var(--ink); font: 600 12px "Segoe UI", system-ui, -apple-system, sans-serif; }
+    .zs  { fill: var(--muted); font: 400 11px "Segoe UI", system-ui, -apple-system, sans-serif; }
+    .lbl { fill: var(--ink); font: 500 11px "Segoe UI", system-ui, -apple-system, sans-serif; paint-order: stroke; stroke: var(--bg); stroke-width: 5px; stroke-linejoin: round; }
+    .n   { fill: var(--accent); font-weight: 700; }
+    .sec { fill: var(--muted); font: 600 11.5px "Segoe UI", system-ui, -apple-system, sans-serif; letter-spacing: .04em; }
+    .dot { fill: var(--card); stroke: var(--ink); stroke-width: 1.3; }
+  </style>
+  <rect class="bg" x="0" y="0" width="1240" height="850"/>
+         aria-label="Browsers and scripts call three controllers through Spring Security. ExpenseService inserts the expense row and starts the embedded Flowable process in one transaction. A pinning listener records the form version on each new review task. TaskFormService checks submissions against the pinned Form.io design from form_definition and completes the task, and the notify step updates the expense status.">
+      <defs>
+        <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
+        </marker>
+        <marker id="arI" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" style="fill:var(--ink)"/>
+        </marker>
+      </defs>
+
+      <!-- ===== Source files on top ===== -->
+      <rect class="box" x="400" y="24" width="240" height="52" rx="4"/>
+      <text class="m" x="520" y="46" text-anchor="middle" style="fill:var(--ink);font-weight:500">expense-approval.bpmn20.xml</text>
+      <text class="s" x="520" y="64" text-anchor="middle">process definition, source of truth</text>
+
+      <rect class="box dash" x="740" y="24" width="220" height="52" rx="4"/>
+      <text class="t" x="850" y="46" text-anchor="middle">Flowable Modeler 6.8</text>
+      <text class="s" x="850" y="64" text-anchor="middle">optional, Docker :8081</text>
+
+      <line class="edge" x1="642" y1="42" x2="738" y2="42" marker-end="url(#ar)"/>
+      <line class="edge" x1="738" y1="60" x2="642" y2="60" marker-end="url(#ar)"/>
+      <text class="lbl" x="690" y="37" text-anchor="middle">import</text>
+      <text class="lbl" x="690" y="74" text-anchor="middle">export</text>
+      <text class="m" x="690" y="96" text-anchor="middle">designer.ps1</text>
+
+      <!-- ===== Clients ===== -->
+      <text class="sec" x="20" y="132">BROWSER &amp; SCRIPTS</text>
+
+      <rect class="box dash" x="20" y="300" width="170" height="52" rx="4"/>
+      <text class="t" x="105" y="322" text-anchor="middle">Scripts</text>
+      <text class="s" x="105" y="340" text-anchor="middle">REST with HTTP Basic</text>
+
+      <rect class="box" x="20" y="400" width="170" height="70" rx="4"/>
+      <text class="t" x="105" y="424" text-anchor="middle">Web UI</text>
+      <text class="m" x="105" y="442" text-anchor="middle">index.html</text>
+      <text class="s" x="105" y="459" text-anchor="middle">React + Form.io renderer</text>
+
+      <rect class="box" x="20" y="600" width="170" height="70" rx="4"/>
+      <text class="t" x="105" y="624" text-anchor="middle">Form builder</text>
+      <text class="m" x="105" y="642" text-anchor="middle">builder.html</text>
+      <text class="s" x="105" y="659" text-anchor="middle">Form.io drag-and-drop</text>
+
+      <!-- ===== App container ===== -->
+      <rect class="zone" x="280" y="110" width="690" height="640" rx="8"/>
+      <text class="zl" x="296" y="132">Spring Boot 3.5 app</text>
+      <text class="zs" x="430" y="132">Java 25 · single process</text>
+
+      <!-- Security gate -->
+      <rect class="box" x="292" y="146" width="40" height="590" rx="4"/>
+      <text class="t" x="312" y="441" text-anchor="middle" transform="rotate(-90 312 441)">Spring Security · form login / HTTP Basic · roles EMPLOYEE, MANAGER</text>
+
+      <!-- Flowable engine -->
+      <rect class="engine" x="350" y="146" width="600" height="170" rx="6"/>
+      <text class="zl" x="366" y="168" style="fill:var(--accent)">Flowable 7 engine</text>
+      <text class="zs" x="480" y="168">embedded</text>
+
+      <!-- mini BPMN -->
+      <circle class="dot" cx="380" cy="225" r="9"/>
+      <line class="edge flow" x1="389" y1="225" x2="418" y2="225" marker-end="url(#arI)"/>
+      <polygon class="dot" points="440,205 460,225 440,245 420,225"/>
+      <text class="s" x="440" y="262" text-anchor="middle">amount &gt; 100?</text>
+      <line class="edge flow" x1="460" y1="225" x2="478" y2="225" marker-end="url(#arI)"/>
+      <rect class="box" x="480" y="203" width="150" height="44" rx="6" style="stroke:var(--ink)"/>
+      <text class="t" x="555" y="221" text-anchor="middle">Review expense</text>
+      <text class="m" x="555" y="237" text-anchor="middle" style="font-size:10px">formKey=expense-review</text>
+      <line class="edge flow" x1="630" y1="225" x2="643" y2="225" marker-end="url(#arI)"/>
+      <polygon class="dot" points="665,205 685,225 665,245 645,225"/>
+      <text class="s" x="665" y="262" text-anchor="middle">approved?</text>
+      <line class="edge flow" x1="685" y1="225" x2="703" y2="225" marker-end="url(#arI)"/>
+      <rect class="box" x="705" y="207" width="70" height="36" rx="6" style="stroke:var(--ink)"/>
+      <text class="t" x="740" y="229" text-anchor="middle">notify</text>
+      <polyline class="edge flow" points="440,245 440,282 740,282 740,245" marker-end="url(#arI)"/>
+      <text class="s" x="590" y="298" text-anchor="middle">≤ 100: auto-approve</text>
+
+      <!-- listener + bean -->
+      <rect class="box" x="800" y="176" width="140" height="50" rx="4"/>
+      <text class="t" x="870" y="196" text-anchor="middle">FormVersionPinning</text>
+      <text class="s" x="870" y="213" text-anchor="middle">stores formVersion</text>
+      <rect class="box" x="800" y="248" width="140" height="50" rx="4"/>
+      <text class="t" x="870" y="268" text-anchor="middle">ExpenseActions</text>
+      <text class="s" x="870" y="285" text-anchor="middle">notify(): set status</text>
+
+      <polyline class="edge" points="555,203 555,190 798,190" marker-end="url(#ar)"/>
+      <text class="lbl" x="680" y="186" text-anchor="middle"><tspan class="n">3 </tspan>TASK_CREATED</text>
+      <line class="edge" x1="775" y1="236" x2="798" y2="262" marker-end="url(#ar)"/>
+
+      <!-- BPMN file deploy -->
+      <line class="edge" x1="520" y1="78" x2="520" y2="144" marker-end="url(#ar)"/>
+      <text class="lbl" x="528" y="122">deployed at startup</text>
+
+      <!-- Controllers / services rows -->
+      <rect class="box" x="350" y="344" width="190" height="62" rx="4"/>
+      <text class="t" x="445" y="368" text-anchor="middle">ExpenseController</text>
+      <text class="m" x="445" y="388" text-anchor="middle">/expenses, /tasks</text>
+      <rect class="box" x="580" y="344" width="190" height="62" rx="4"/>
+      <text class="t" x="675" y="368" text-anchor="middle">ExpenseService</text>
+      <text class="s" x="675" y="388" text-anchor="middle">insert + start, one transaction</text>
+      <line class="edge" x1="540" y1="375" x2="578" y2="375" marker-end="url(#ar)"/>
+
+      <rect class="box" x="350" y="474" width="190" height="62" rx="4"/>
+      <text class="t" x="445" y="498" text-anchor="middle">TaskFormController</text>
+      <text class="m" x="445" y="518" text-anchor="middle">/tasks/{id}/form</text>
+      <rect class="box" x="580" y="474" width="190" height="62" rx="4"/>
+      <text class="t" x="675" y="498" text-anchor="middle">TaskFormService</text>
+      <text class="s" x="675" y="518" text-anchor="middle">checks via FormIoForm + JsonLogic</text>
+      <line class="edge" x1="540" y1="505" x2="578" y2="505" marker-end="url(#ar)"/>
+
+      <rect class="box" x="350" y="604" width="190" height="62" rx="4"/>
+      <text class="t" x="445" y="628" text-anchor="middle">FormDefinitionController</text>
+      <text class="m" x="445" y="648" text-anchor="middle">/forms/{key}</text>
+      <rect class="box" x="580" y="604" width="190" height="62" rx="4"/>
+      <text class="t" x="675" y="628" text-anchor="middle">FormDefinitionService</text>
+      <text class="s" x="675" y="648" text-anchor="middle">refuses unenforceable designs</text>
+      <line class="edge" x1="540" y1="635" x2="578" y2="635" marker-end="url(#ar)"/>
+
+      <!-- service -> engine -->
+      <line class="edge" x1="675" y1="344" x2="675" y2="318" marker-end="url(#ar)"/>
+      <text class="lbl" x="683" y="336"><tspan class="n">2 </tspan>start process</text>
+      <polyline class="edge" points="770,490 805,490 805,318" marker-end="url(#ar)"/>
+      <text class="lbl" x="812" y="452"><tspan class="n">5 </tspan>complete task</text>
+
+      <!-- ===== Database ===== -->
+      <rect class="zone" x="1000" y="110" width="220" height="640" rx="8"/>
+      <text class="zl" x="1016" y="132">Database</text>
+      <text class="zs" x="1016" y="150">H2 default · PostgreSQL 16 profile</text>
+
+      <rect class="box" x="1016" y="190" width="188" height="70" rx="4"/>
+      <text class="m" x="1110" y="214" text-anchor="middle" style="fill:var(--ink);font-weight:500">act_* tables</text>
+      <text class="s" x="1110" y="232" text-anchor="middle">process state, tasks, history</text>
+      <text class="s" x="1110" y="248" text-anchor="middle">formVersion task variable</text>
+
+      <rect class="box" x="1016" y="356" width="188" height="56" rx="4"/>
+      <text class="m" x="1110" y="380" text-anchor="middle" style="fill:var(--ink);font-weight:500">expense</text>
+      <text class="s" x="1110" y="398" text-anchor="middle">expense records and status</text>
+
+      <rect class="box" x="1016" y="520" width="188" height="70" rx="4"/>
+      <text class="m" x="1110" y="544" text-anchor="middle" style="fill:var(--ink);font-weight:500">form_definition</text>
+      <text class="s" x="1110" y="562" text-anchor="middle">Form.io designs,</text>
+      <text class="s" x="1110" y="578" text-anchor="middle">every saved version</text>
+
+      <rect class="box" x="1016" y="672" width="188" height="56" rx="4"/>
+      <text class="m" x="1110" y="696" text-anchor="middle" style="fill:var(--ink);font-weight:500">app_user, app_role</text>
+      <text class="s" x="1110" y="714" text-anchor="middle">users and roles (BCrypt)</text>
+
+      <text class="m" x="1110" y="770" text-anchor="middle">Flyway V1–V4 create the app tables</text>
+
+      <!-- app -> db -->
+      <line class="edge" x1="950" y1="225" x2="1014" y2="225" marker-end="url(#ar)"/>
+      <line class="edge" x1="770" y1="384" x2="1014" y2="384" marker-end="url(#ar)"/>
+      <text class="lbl" x="900" y="379" text-anchor="middle"><tspan class="n">2 </tspan>insert row</text>
+      <polyline class="edge" points="940,290 980,290 980,368 1014,368" marker-end="url(#ar)"/>
+      <text class="lbl" x="986" y="334" text-anchor="end"><tspan class="n">6 </tspan>update status</text>
+      <line class="edge" x1="770" y1="520" x2="1014" y2="546" marker-end="url(#ar)"/>
+      <text class="lbl" x="900" y="526" text-anchor="middle">read pinned version</text>
+      <line class="edge" x1="770" y1="630" x2="1014" y2="568" marker-end="url(#ar)"/>
+      <text class="lbl" x="900" y="608" text-anchor="middle">save new version</text>
+      <line class="edge" x1="332" y1="700" x2="1014" y2="700" marker-end="url(#ar)"/>
+      <text class="lbl" x="675" y="695" text-anchor="middle">loads users and roles</text>
+
+      <!-- clients -> controllers -->
+      <line class="edge" x1="190" y1="326" x2="348" y2="358" marker-end="url(#ar)"/>
+      <text class="lbl" x="212" y="324">REST</text>
+      <line class="edge" x1="190" y1="425" x2="348" y2="390" marker-end="url(#ar)"/>
+      <text class="lbl" x="200" y="404"><tspan class="n">1 </tspan>POST /expenses</text>
+      <line class="edge" x1="190" y1="450" x2="348" y2="505" marker-end="url(#ar)"/>
+      <text class="lbl" x="200" y="490"><tspan class="n">4 </tspan>open / submit form</text>
+      <line class="edge" x1="190" y1="635" x2="348" y2="635" marker-end="url(#ar)"/>
+      <text class="lbl" x="200" y="628">PUT /forms/{key}</text>
+
+      <!-- built-in form -->
+      <rect class="box" x="580" y="782" width="190" height="52" rx="4"/>
+      <text class="m" x="675" y="804" text-anchor="middle" style="fill:var(--ink);font-weight:500">expense-review.json</text>
+      <text class="s" x="675" y="822" text-anchor="middle">built-in design, version 0</text>
+      <line class="edge" x1="675" y1="780" x2="675" y2="668" marker-end="url(#ar)"/>
+      <text class="lbl" x="683" y="772">fallback</text>
+</svg>
