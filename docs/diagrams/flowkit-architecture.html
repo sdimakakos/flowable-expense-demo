@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Flowkit Technical Architecture</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+/* Layout: an architect's reference. Module graph with extension points, front-end-to-endpoint map, two sequence flows, then decisions and contracts. */
+:root {
+  --bg: #f4f6f8; --card: #ffffff; --ink: #18212c; --muted: #5a6574; --line: #c3cbd6;
+  --accent: #0d7a6a; --accent-soft: #e2f3ef; --neutral-soft: #eef1f5;
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #11151b; --card: #1a2029; --ink: #e3e8ee; --muted: #9aa5b4; --line: #3c4655;
+  --accent: #3fc6af; --accent-soft: #143a34; --neutral-soft: #222a35; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #11151b; --card: #1a2029; --ink: #e3e8ee; --muted: #9aa5b4; --line: #3c4655;
+  --accent: #3fc6af; --accent-soft: #143a34; --neutral-soft: #222a35; color-scheme: dark }
+
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 15px; line-height: 1.55; }
+.wrap { max-width: 1220px; margin: 0 auto; padding-block: 40px 60px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 40px; }
+header { display: grid; gap: 8px; max-width: 78ch; }
+.eyebrow { font-family: var(--mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+h1 { font-size: clamp(26px, 4vw, 34px); line-height: 1.15; margin: 0; font-weight: 600; text-wrap: balance; }
+header p { margin: 0; color: var(--muted); font-size: 16px; }
+h2 { font-size: 19px; margin: 0 0 6px; font-weight: 600; }
+.lead { margin: 0 0 14px; color: var(--muted); max-width: 84ch; }
+code { font-family: var(--mono); font-size: .88em; }
+
+.fig { overflow-x: auto; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 14px; }
+.fig svg { display: block; width: 100%; height: auto; min-width: 940px; }
+.fig pre.mermaid { margin: 0; background: transparent; }
+
+.box  { fill: var(--card); stroke: var(--line); stroke-width: 1.3; }
+.box.later { stroke-dasharray: 5 4; }
+.zone { fill: none; stroke: var(--line); stroke-width: 1.2; }
+.api  { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.6; }
+.xp   { fill: var(--card); stroke: var(--accent); stroke-width: 1; }
+.tbl-chip { fill: var(--neutral-soft); stroke: var(--line); stroke-width: 1; }
+.tag-free { fill: var(--accent-soft); stroke: var(--accent); stroke-width: .8; }
+.tag-fl   { fill: var(--neutral-soft); stroke: var(--line); stroke-width: .8; }
+.edge { fill: none; stroke: var(--muted); stroke-width: 1.4; }
+.bnd  { stroke: var(--accent); stroke-width: 1.4; stroke-dasharray: 7 5; }
+.n  { fill: var(--ink); font: 600 12.5px var(--mono); }
+.na { fill: var(--accent); font: 600 12.5px var(--mono); }
+.s  { fill: var(--muted); font: 400 11.5px var(--sans); }
+.m  { fill: var(--ink); font: 500 11.5px var(--mono); }
+.tg { fill: var(--ink); font: 500 10.5px var(--sans); }
+.zl { fill: var(--muted); font: 600 11.5px var(--sans); letter-spacing: .05em; }
+.lbl { fill: var(--ink); font: 500 11.5px var(--sans); paint-order: stroke; stroke: var(--card); stroke-width: 5px; stroke-linejoin: round; }
+.lbla { fill: var(--accent); font: 600 11.5px var(--sans); paint-order: stroke; stroke: var(--card); stroke-width: 5px; stroke-linejoin: round; }
+
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; }
+@media (max-width: 900px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+.tbl { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+th { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 600; }
+td.k { font-family: var(--mono); color: var(--accent); font-weight: 600; white-space: nowrap; }
+ul.plain { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <span class="eyebrow">Flowkit · technical architecture</span>
+    <h1>Flowkit modules, extension points and runtime flows</h1>
+    <p>Spring Boot 3 starters and React packages embedded in each host app (Java 17+, Flowable 7.x). Modules depend one way and meet only through <code>flowkit-api</code>. Full decision record: <code>docs/poc-architecture.md</code>.</p>
+  </header>
+
+  <section>
+    <h2>Back-end modules and extension points</h2>
+    <p class="lead">Arrows mean "depends on". Modules contribute to and consume extension points as Spring beans, so a module that isn't installed adds nothing and breaks nothing. The tag on each module shows whether it needs Flowable.</p>
+    <div class="fig">
+      <svg viewBox="0 0 1180 570" role="img" aria-label="Five starters: forms, taskforms, steps, modeler and admin. Forms-starter depends on forms-core and flowkit-api and needs no Flowable. Taskforms builds on forms-starter. Taskforms, steps and modeler depend on flowkit-api, which holds four extension points: ModelValidationRule, FormDesignRule, FormCatalog and StepCatalog. Each module owns its own tables; Flowable's act tables are never changed.">
+        <defs>
+          <marker id="c1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--muted)"/></marker>
+        </defs>
+        <rect class="zone" x="10" y="10" width="1160" height="530" rx="8"/>
+        <text class="zl" x="26" y="30">HOST SPRING BOOT 3 APP · JAVA 17+</text>
+
+        <!-- taskforms builds on forms-starter -->
+        <path class="edge" d="M360,56 v-12 h-230 v10" marker-end="url(#c1)"/>
+        <text class="lbl" x="245" y="47" text-anchor="middle">builds on</text>
+
+        <!-- row 1: starters -->
+        <rect class="box" x="30" y="56" width="200" height="100" rx="6"/>
+        <text class="n" x="44" y="80">forms-starter</text>
+        <text class="s" x="44" y="100">design versions, save checks</text>
+        <text class="m" x="44" y="118">/forms</text>
+        <rect class="tag-free" x="44" y="128" width="84" height="18" rx="9"/><text class="tg" x="86" y="141" text-anchor="middle">no Flowable</text>
+        <text class="s" x="214" y="80" text-anchor="end">P1</text>
+
+        <rect class="box" x="260" y="56" width="200" height="100" rx="6"/>
+        <text class="n" x="274" y="80">taskforms-starter</text>
+        <text class="s" x="274" y="100">task forms, version pinning</text>
+        <text class="m" x="274" y="118">/tasks/{id}/form</text>
+        <rect class="tag-fl" x="274" y="128" width="84" height="18" rx="9"/><text class="tg" x="316" y="141" text-anchor="middle">Flowable 7.x</text>
+        <text class="s" x="444" y="80" text-anchor="end">P2</text>
+
+        <rect class="box" x="490" y="56" width="200" height="100" rx="6"/>
+        <text class="n" x="504" y="80">steps-starter</text>
+        <text class="s" x="504" y="100">@FlowStep, generic delegate</text>
+        <text class="m" x="504" y="118">/catalogue</text>
+        <rect class="tag-fl" x="504" y="128" width="84" height="18" rx="9"/><text class="tg" x="546" y="141" text-anchor="middle">Flowable 7.x</text>
+        <text class="s" x="674" y="80" text-anchor="end">P3</text>
+
+        <rect class="box" x="720" y="56" width="200" height="100" rx="6"/>
+        <text class="n" x="734" y="80">modeler-starter</text>
+        <text class="s" x="734" y="100">drafts, BPMN rules, publish</text>
+        <text class="m" x="734" y="118">/models</text>
+        <rect class="tag-fl" x="734" y="128" width="84" height="18" rx="9"/><text class="tg" x="776" y="141" text-anchor="middle">Flowable 7.x</text>
+        <text class="s" x="904" y="80" text-anchor="end">P4</text>
+
+        <rect class="box later" x="950" y="56" width="200" height="100" rx="6"/>
+        <text class="n" x="964" y="80">admin-starter</text>
+        <text class="s" x="964" y="100">instances, jobs, migrations</text>
+        <text class="m" x="964" y="118">/admin</text>
+        <rect class="tag-fl" x="964" y="128" width="84" height="18" rx="9"/><text class="tg" x="1006" y="141" text-anchor="middle">Flowable 7.x</text>
+        <text class="s" x="1134" y="80" text-anchor="end">P5</text>
+
+        <!-- deps to row 2 -->
+        <line class="edge" x1="100" y1="158" x2="100" y2="248" marker-end="url(#c1)"/>
+        <line class="edge" x1="200" y1="158" x2="300" y2="228" marker-end="url(#c1)"/>
+        <line class="edge" x1="360" y1="158" x2="360" y2="228" marker-end="url(#c1)"/>
+        <line class="edge" x1="590" y1="158" x2="590" y2="228" marker-end="url(#c1)"/>
+        <line class="edge" x1="820" y1="158" x2="820" y2="228" marker-end="url(#c1)"/>
+
+        <!-- row 2 -->
+        <rect class="box" x="30" y="250" width="200" height="100" rx="6"/>
+        <text class="n" x="44" y="274">forms-core</text>
+        <text class="s" x="44" y="294">FormIoForm, JsonLogic</text>
+        <text class="s" x="44" y="312">pure Java</text>
+        <rect class="tag-free" x="44" y="322" width="150" height="18" rx="9"/><text class="tg" x="119" y="335" text-anchor="middle">no Spring, no Flowable</text>
+
+        <rect class="api" x="260" y="230" width="890" height="146" rx="8"/>
+        <text class="na" x="276" y="254">flowkit-api</text>
+        <text class="s" x="372" y="254">extension points: interfaces only, no logic</text>
+
+        <rect class="xp" x="275" y="268" width="205" height="94" rx="5"/>
+        <text class="n" x="287" y="290">ModelValidationRule</text>
+        <text class="s" x="287" y="310">checks a draft BPMN</text>
+        <text class="s" x="287" y="328">from: modeler, steps, forms,</text>
+        <text class="s" x="287" y="344">taskforms · used by: publish</text>
+
+        <rect class="xp" x="493" y="268" width="205" height="94" rx="5"/>
+        <text class="n" x="505" y="290">FormDesignRule</text>
+        <text class="s" x="505" y="310">checks a form before saving</text>
+        <text class="s" x="505" y="328">from: taskforms</text>
+        <text class="s" x="505" y="344">used by: forms-starter save</text>
+
+        <rect class="xp" x="711" y="268" width="205" height="94" rx="5"/>
+        <text class="n" x="723" y="290">FormCatalog</text>
+        <text class="s" x="723" y="310">form keys and their fields</text>
+        <text class="s" x="723" y="328">from: forms-starter</text>
+        <text class="s" x="723" y="344">used by: modeler, taskforms</text>
+
+        <rect class="xp" x="929" y="268" width="205" height="94" rx="5"/>
+        <text class="n" x="941" y="290">StepCatalog</text>
+        <text class="s" x="941" y="310">steps and parameter schemas</text>
+        <text class="s" x="941" y="328">from: steps-starter</text>
+        <text class="s" x="941" y="344">used by: modeler palette</text>
+
+        <!-- row 3: database -->
+        <rect class="zone" x="30" y="410" width="1120" height="110" rx="6"/>
+        <text class="zl" x="46" y="432">DATABASE (THE APP'S OWN) · EACH MODULE SHIPS ITS OWN MIGRATIONS</text>
+        <rect class="tbl-chip" x="46" y="446" width="240" height="56" rx="4"/>
+        <text class="m" x="60" y="469">fk_form_definition</text>
+        <text class="s" x="60" y="489">forms-starter · design versions</text>
+        <rect class="tbl-chip" x="302" y="446" width="240" height="56" rx="4"/>
+        <text class="m" x="316" y="469">fk_process_model</text>
+        <text class="s" x="316" y="489">modeler-starter · drafts</text>
+        <rect class="tbl-chip" x="558" y="446" width="240" height="56" rx="4"/>
+        <text class="m" x="572" y="469">fk_publication</text>
+        <text class="s" x="572" y="489">modeler-starter · publish history</text>
+        <rect class="tbl-chip" x="814" y="446" width="320" height="56" rx="4" style="stroke-dasharray:4 3"/>
+        <text class="m" x="828" y="469">act_*</text>
+        <text class="s" x="828" y="489">Flowable's own; never changed by the kit</text>
+
+        <text class="s" x="20" y="560">Dashed: phase 5, after the PoC. P1–P5: phase in which the module ships. The task variable formVersion (taskforms) lives in Flowable's tables.</text>
+      </svg>
+    </div>
+  </section>
+
+  <section>
+    <h2>Front-end packages and endpoints</h2>
+    <p class="lead">The host app owns routing, layout, login and translations; packages take them as props. An endpoint exists only when its back-end module is installed.</p>
+    <div class="fig">
+      <svg viewBox="0 0 1180 310" role="img" aria-label="Three React packages, forms-react, modeler-react and admin-react, call the back end through flowkit client. Modeler-react also uses bpmn-flowable, a bpmn-js extension. All calls cross the host app's Spring Security under the flowkit API path, to the forms, task form, catalogue, models and admin endpoints.">
+        <defs>
+          <marker id="c2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--muted)"/></marker>
+        </defs>
+        <rect class="box" x="40" y="20" width="260" height="80" rx="6"/>
+        <text class="n" x="54" y="44">@flowkit/forms-react</text>
+        <text class="s" x="54" y="64">FormBuilder · FormRenderer · TaskForm</text>
+        <text class="s" x="54" y="84">peer: react, @formio/js</text>
+
+        <rect class="box" x="360" y="20" width="260" height="80" rx="6"/>
+        <text class="n" x="374" y="44">@flowkit/modeler-react</text>
+        <text class="s" x="374" y="64">ProcessModeler; forms and steps via props</text>
+        <text class="s" x="374" y="84">peer: react</text>
+
+        <rect class="box" x="680" y="20" width="220" height="80" rx="6"/>
+        <text class="n" x="694" y="44">@flowkit/bpmn-flowable</text>
+        <text class="s" x="694" y="64">moddle + properties panel</text>
+        <text class="s" x="694" y="84">peer: bpmn-js · reusable alone</text>
+
+        <rect class="box later" x="940" y="20" width="200" height="80" rx="6"/>
+        <text class="n" x="954" y="44">@flowkit/admin-react</text>
+        <text class="s" x="954" y="64">admin screens + viewer</text>
+
+        <line class="edge" x1="622" y1="60" x2="676" y2="60" marker-end="url(#c2)"/>
+
+        <rect class="api" x="40" y="138" width="1100" height="42" rx="6"/>
+        <text class="na" x="56" y="164">@flowkit/client</text>
+        <text class="s" x="190" y="164">API calls; base URL and credentials supplied by the host app</text>
+        <line class="edge" x1="170" y1="102" x2="170" y2="136" marker-end="url(#c2)"/>
+        <line class="edge" x1="490" y1="102" x2="490" y2="136" marker-end="url(#c2)"/>
+        <line class="edge" x1="1040" y1="102" x2="1040" y2="136" marker-end="url(#c2)"/>
+
+        <line class="bnd" x1="20" y1="212" x2="1160" y2="212"/>
+        <text class="lbla" x="590" y="208" text-anchor="middle">HTTP · /flowkit/api/** · through the host app's Spring Security</text>
+
+        <line class="edge" x1="140" y1="182" x2="140" y2="238" marker-end="url(#c2)"/>
+        <line class="edge" x1="365" y1="182" x2="365" y2="238" marker-end="url(#c2)"/>
+        <line class="edge" x1="590" y1="182" x2="590" y2="238" marker-end="url(#c2)"/>
+        <line class="edge" x1="815" y1="182" x2="815" y2="238" marker-end="url(#c2)"/>
+        <line class="edge" x1="1040" y1="182" x2="1040" y2="238" marker-end="url(#c2)"/>
+
+        <rect class="tbl-chip" x="40" y="240" width="200" height="52" rx="4"/>
+        <text class="m" x="54" y="262">/forms</text><text class="s" x="54" y="280">forms-starter</text>
+        <rect class="tbl-chip" x="265" y="240" width="200" height="52" rx="4"/>
+        <text class="m" x="279" y="262">/tasks/{id}/form</text><text class="s" x="279" y="280">taskforms-starter</text>
+        <rect class="tbl-chip" x="490" y="240" width="200" height="52" rx="4"/>
+        <text class="m" x="504" y="262">/catalogue</text><text class="s" x="504" y="280">steps-starter</text>
+        <rect class="tbl-chip" x="715" y="240" width="200" height="52" rx="4"/>
+        <text class="m" x="729" y="262">/models</text><text class="s" x="729" y="280">modeler-starter</text>
+        <rect class="tbl-chip" x="940" y="240" width="200" height="52" rx="4" style="stroke-dasharray:4 3"/>
+        <text class="m" x="954" y="262">/admin</text><text class="s" x="954" y="280">admin-starter</text>
+      </svg>
+    </div>
+  </section>
+
+  <section class="cols">
+    <div>
+      <h2>Publishing a process</h2>
+      <p class="lead">Rules come from every installed module; nothing deploys unless all pass.</p>
+      <div class="fig">
+<pre class="mermaid">
+sequenceDiagram
+  actor A as Analyst
+  participant PM as ProcessModeler
+  participant MO as modeler-starter
+  participant R as ModelValidationRule beans
+  participant E as Flowable engine
+  A->>PM: draw, then Publish
+  PM->>MO: POST /models/{key}/publish
+  MO->>R: run every installed rule
+  Note over R: BPMN basics, conditions (modeler)<br/>step exists, params valid (steps)<br/>form key exists (forms)<br/>gateway vars provided (taskforms)
+  alt any problem
+    R-->>PM: 400 with problems, shown on the diagram
+  else all pass
+    MO->>E: deploy (new process version)
+    MO->>MO: record in fk_publication
+    E-->>PM: version n; running instances stay on theirs
+  end
+</pre>
+      </div>
+    </div>
+    <div>
+      <h2>Submitting a task form</h2>
+      <p class="lead">Unchanged from <code>flowable_demo</code>; one transaction with the engine.</p>
+      <div class="fig">
+<pre class="mermaid">
+sequenceDiagram
+  actor U as User
+  participant TF as TaskForm
+  participant TS as taskforms-starter
+  participant FS as forms-starter
+  participant E as Flowable engine
+  U->>TF: open task
+  TF->>TS: GET /tasks/{id}/form
+  TS->>FS: design at pinned formVersion
+  TS-->>TF: design, values, editable keys
+  U->>TF: submit
+  TF->>TS: POST /tasks/{id}/form
+  TS->>FS: check values against the same design
+  alt invalid
+    TS-->>TF: 400 with field errors
+  else valid
+    TS->>E: complete task (server-owned vars dropped, decidedBy set)
+    TS-->>TF: done
+  end
+</pre>
+      </div>
+    </div>
+  </section>
+
+  <section class="cols">
+    <div>
+      <h2>Decisions</h2>
+      <div class="tbl">
+        <table>
+          <thead><tr><th>#</th><th>Decision</th><th>Rejected</th></tr></thead>
+          <tbody>
+            <tr><td class="k">D1</td><td>Embedded starters, not a central service</td><td>Shared design service</td></tr>
+            <tr><td class="k">D2</td><td>Form.io; server re-checks; unenforceable designs refused</td><td><code>formProperty</code>, hand-coded, form-js, SurveyJS</td></tr>
+            <tr><td class="k">D3</td><td>bpmn-js with a Flowable extension</td><td>6.8 Modeler, Flowable Design, own editor</td></tr>
+            <tr><td class="k">D4</td><td>Step catalogue; one generic delegate</td><td>Free expressions, <code>flowable:class</code></td></tr>
+            <tr><td class="k">D5</td><td>Conditions from a builder, checked on publish</td><td>Free JUEL text</td></tr>
+            <tr><td class="k">D6</td><td>Drafts in kit tables; publish creates a Flowable version</td><td>Deploy on save, browser-only drafts</td></tr>
+            <tr><td class="k">D7</td><td>Form version pinned per task at creation</td><td>Always latest; pin to process version (later: bundles)</td></tr>
+            <tr><td class="k">D8</td><td><code>fk_*</code> tables per module; <code>act_*</code> untouched</td><td>Changing <code>act_*</code>; model store (considered)</td></tr>
+            <tr><td class="k">D9</td><td>Configurable base path and role mapping</td><td>Fixed paths and roles; kit-owned security</td></tr>
+            <tr><td class="k">D10</td><td>Independent modules, one-way deps, one version (BOM)</td><td>All-in-one starter; separately versioned modules</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div>
+      <h2>Contracts to keep stable</h2>
+      <p class="lead">Changes here follow semantic versioning and need a changelog entry.</p>
+      <ul class="plain">
+        <li><strong>REST API</strong> under the configurable base path, per module.</li>
+        <li><strong>Extension interfaces</strong> in <code>flowkit-api</code>: <code>ModelValidationRule</code>, <code>FormDesignRule</code>, <code>FormCatalog</code>, <code>StepCatalog</code>.</li>
+        <li><strong>Step contract:</strong> <code>@FlowStep</code> key, parameter schema, <code>Step.run</code>.</li>
+        <li><strong>BPMN extension elements:</strong> <code>&lt;flowkit:step key&gt;</code> and <code>&lt;flowkit:param&gt;</code>; published models must keep running across kit versions.</li>
+        <li><strong>Component props</strong> of the React packages.</li>
+        <li><strong>Configuration keys</strong> <code>flowkit.&lt;module&gt;.*</code> and the <code>fk_*</code> table schemas (migrations only move forward).</li>
+      </ul>
+      <h2 style="margin-top:22px">Open technical questions</h2>
+      <ul class="plain">
+        <li>Databases to support (migrations per database).</li>
+        <li>Session or token auth in host apps (how <code>@flowkit/client</code> sends credentials).</li>
+        <li>Parameter schema format for steps: Java records with annotations, or JSON Schema.</li>
+      </ul>
+    </div>
+  </section>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<script>mermaid.initialize({ startOnLoad: true, theme: window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "default" });</script>
+</body>
+</html>

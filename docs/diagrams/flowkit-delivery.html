@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Flowkit Delivery Plan</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: an engineering plan. A phase-by-lane roadmap first, then the adoption path for an existing project, then guardrails, risks and open decisions. */
+:root {
+  --bg: #f4f6f8; --card: #ffffff; --ink: #18212c; --muted: #5a6574; --line: #c3cbd6;
+  --accent: #0d7a6a; --accent-soft: #e2f3ef; --warn: #a8541e;
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #11151b; --card: #1a2029; --ink: #e3e8ee; --muted: #9aa5b4; --line: #3c4655;
+  --accent: #3fc6af; --accent-soft: #143a34; --warn: #f0a36b; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #11151b; --card: #1a2029; --ink: #e3e8ee; --muted: #9aa5b4; --line: #3c4655;
+  --accent: #3fc6af; --accent-soft: #143a34; --warn: #f0a36b; color-scheme: dark }
+
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 15px; line-height: 1.55; }
+.wrap { max-width: 1200px; margin: 0 auto; padding-block: 40px 60px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 40px; }
+header { display: grid; gap: 8px; max-width: 74ch; }
+.eyebrow { font-family: var(--mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+h1 { font-size: clamp(26px, 4vw, 36px); line-height: 1.15; margin: 0; font-weight: 600; text-wrap: balance; }
+header p { margin: 0; color: var(--muted); font-size: 16.5px; }
+h2 { font-size: 19px; margin: 0 0 6px; font-weight: 600; }
+.lead { margin: 0 0 14px; color: var(--muted); max-width: 80ch; }
+code { font-family: var(--mono); font-size: .9em; }
+
+.fig { overflow-x: auto; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 14px; }
+.fig svg { display: block; width: 100%; height: auto; min-width: 900px; }
+
+.cell { fill: var(--card); stroke: var(--line); stroke-width: 1.2; }
+.cell.later { stroke-dasharray: 5 4; }
+.cell.key { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.6; }
+.hdr { fill: var(--accent-soft); stroke: none; }
+.lane { fill: var(--muted); font: 600 12px var(--sans); letter-spacing: .05em; }
+.ph { fill: var(--ink); font: 600 13px var(--sans); }
+.phn { fill: var(--accent); font: 600 12px var(--mono); }
+.m { fill: var(--ink); font: 500 11.5px var(--mono); }
+.s { fill: var(--muted); font: 400 12px var(--sans); }
+.t2 { fill: var(--ink); font: 500 12.5px var(--sans); }
+.ta { fill: var(--accent); font: 600 12.5px var(--sans); }
+.edge { fill: none; stroke: var(--muted); stroke-width: 1.4; }
+.edge.dash { stroke-dasharray: 5 4; }
+.brk { fill: none; stroke: var(--accent); stroke-width: 1.4; }
+.sep { stroke: var(--line); stroke-width: 1; }
+.lbl { fill: var(--ink); font: 500 12px var(--sans); paint-order: stroke; stroke: var(--card); stroke-width: 5px; stroke-linejoin: round; }
+.stepn { fill: var(--accent); font: 600 13px var(--mono); }
+
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; }
+@media (max-width: 860px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+.tbl { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; vertical-align: top; padding: 9px 10px; border-bottom: 1px solid var(--line); }
+th { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 600; }
+td:first-child { font-weight: 500; }
+ul.plain { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <span class="eyebrow">Flowkit · delivery plan</span>
+    <h1>Flowkit delivery: modules, phases and adoption</h1>
+    <p>Independent modules released in phases from one repository under one version. Projects adopt only the modules they need, and the first adoption (task forms) is possible after phase 2.</p>
+  </header>
+
+  <section>
+    <h2>Roadmap</h2>
+    <p class="lead">Each phase ships modules that work without the later ones. Highlighted cells are where existing projects get value.</p>
+    <div class="fig">
+      <svg viewBox="0 0 1160 480" role="img" aria-label="Roadmap of six phases across three lanes: back-end modules, front-end packages, and what projects can adopt. Phase 2 enables the first real adoption, replacing hand-coded forms. Phase 3 can run in parallel with phases 1 and 2. The proof of concept covers phases 0 to 4; phase 5 adds the admin console.">
+        <defs>
+          <marker id="b1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--muted)"/></marker>
+        </defs>
+
+        <!-- PoC bracket over phases 0-4 -->
+        <path class="brk" d="M160,44 v-12 h645 v12"/>
+        <text class="ta" x="482" y="22" text-anchor="middle">Proof of concept · phases 0–4</text>
+
+        <!-- phase headers -->
+        <g>
+          <rect class="hdr" x="160" y="50" width="150" height="40" rx="4"/>
+          <text class="phn" x="172" y="75">0</text><text class="ph" x="188" y="75">Foundation</text>
+          <rect class="hdr" x="325" y="50" width="150" height="40" rx="4"/>
+          <text class="phn" x="337" y="75">1</text><text class="ph" x="353" y="75">Forms</text>
+          <rect class="hdr" x="490" y="50" width="150" height="40" rx="4"/>
+          <text class="phn" x="502" y="75">2</text><text class="ph" x="518" y="75">Task forms</text>
+          <rect class="hdr" x="655" y="50" width="150" height="40" rx="4"/>
+          <text class="phn" x="667" y="75">3</text><text class="ph" x="683" y="75">Step catalogue</text>
+          <rect class="hdr" x="820" y="50" width="150" height="40" rx="4"/>
+          <text class="phn" x="832" y="75">4</text><text class="ph" x="848" y="75">Process modeller</text>
+          <rect class="hdr" x="985" y="50" width="150" height="40" rx="4" style="opacity:.55"/>
+          <text class="phn" x="997" y="75">5</text><text class="ph" x="1013" y="75">Admin</text>
+        </g>
+
+        <!-- lane labels -->
+        <text class="lane" x="20" y="140">BACK-END</text>
+        <text class="lane" x="20" y="156">MODULES</text>
+        <text class="lane" x="20" y="240">FRONT-END</text>
+        <text class="lane" x="20" y="256">PACKAGES</text>
+        <text class="lane" x="20" y="340">PROJECTS</text>
+        <text class="lane" x="20" y="356">CAN ADOPT</text>
+        <line class="sep" x1="20" y1="192" x2="1135" y2="192"/>
+        <line class="sep" x1="20" y1="292" x2="1135" y2="292"/>
+
+        <!-- back end lane -->
+        <rect class="cell" x="160" y="106" width="150" height="74" rx="5"/>
+        <text class="m" x="172" y="130">flowkit-bom</text>
+        <text class="s" x="172" y="150">build, CI, test matrix,</text>
+        <text class="s" x="172" y="166">example app</text>
+        <rect class="cell" x="325" y="106" width="150" height="74" rx="5"/>
+        <text class="m" x="337" y="130">flowkit-api</text>
+        <text class="m" x="337" y="148">forms-core</text>
+        <text class="m" x="337" y="166">forms-starter</text>
+        <rect class="cell" x="490" y="106" width="150" height="74" rx="5"/>
+        <text class="m" x="502" y="130">taskforms-starter</text>
+        <text class="s" x="502" y="150">version pinning,</text>
+        <text class="s" x="502" y="166">form/process rules</text>
+        <rect class="cell" x="655" y="106" width="150" height="74" rx="5"/>
+        <text class="m" x="667" y="130">steps-starter</text>
+        <text class="s" x="667" y="150">@FlowStep, catalogue,</text>
+        <text class="s" x="667" y="166">2 sample steps</text>
+        <rect class="cell" x="820" y="106" width="150" height="74" rx="5"/>
+        <text class="m" x="832" y="130">modeler-starter</text>
+        <text class="s" x="832" y="150">drafts, checks,</text>
+        <text class="s" x="832" y="166">publish, history</text>
+        <rect class="cell later" x="985" y="106" width="150" height="74" rx="5"/>
+        <text class="m" x="997" y="130">admin-starter</text>
+        <text class="s" x="997" y="150">instances, failed jobs,</text>
+        <text class="s" x="997" y="166">migrations</text>
+
+        <!-- front end lane -->
+        <rect class="cell" x="160" y="206" width="150" height="74" rx="5"/>
+        <text class="s" x="172" y="230">npm workspaces,</text>
+        <text class="s" x="172" y="248">React example app</text>
+        <rect class="cell" x="325" y="206" width="150" height="74" rx="5"/>
+        <text class="m" x="337" y="230">client</text>
+        <text class="m" x="337" y="248">forms-react</text>
+        <text class="s" x="337" y="266">builder, renderer</text>
+        <rect class="cell" x="490" y="206" width="150" height="74" rx="5"/>
+        <text class="m" x="502" y="230">&lt;TaskForm&gt;</text>
+        <text class="s" x="502" y="250">in forms-react</text>
+        <rect class="cell" x="655" y="206" width="150" height="74" rx="5" style="opacity:.5"/>
+        <text class="s" x="667" y="246">no front-end work</text>
+        <rect class="cell" x="820" y="206" width="150" height="74" rx="5"/>
+        <text class="m" x="832" y="230">bpmn-flowable</text>
+        <text class="m" x="832" y="248">modeler-react</text>
+        <rect class="cell later" x="985" y="206" width="150" height="74" rx="5"/>
+        <text class="m" x="997" y="230">admin-react</text>
+
+        <!-- adoption lane -->
+        <rect class="cell" x="160" y="306" width="150" height="84" rx="5" style="opacity:.5"/>
+        <text class="s" x="172" y="352">nothing yet</text>
+        <rect class="cell key" x="325" y="306" width="150" height="84" rx="5"/>
+        <text class="t2" x="337" y="330">Form designer and</text>
+        <text class="t2" x="337" y="348">server-side checks</text>
+        <text class="s" x="337" y="368">in any Spring Boot app</text>
+        <rect class="cell key" x="490" y="306" width="150" height="84" rx="5"/>
+        <text class="t2" x="502" y="330">Replace hand-coded</text>
+        <text class="t2" x="502" y="348">forms, task by task</text>
+        <text class="ta" x="502" y="372">first real adoption</text>
+        <rect class="cell key" x="655" y="306" width="150" height="84" rx="5"/>
+        <text class="t2" x="667" y="330">Reusable, tested</text>
+        <text class="t2" x="667" y="348">steps in existing</text>
+        <text class="t2" x="667" y="366">BPMN files</text>
+        <rect class="cell key" x="820" y="306" width="150" height="84" rx="5"/>
+        <text class="t2" x="832" y="330">Analysts draw and</text>
+        <text class="t2" x="832" y="348">publish flows</text>
+        <rect class="cell later" x="985" y="306" width="150" height="84" rx="5"/>
+        <text class="t2" x="997" y="330">Operations console</text>
+
+        <!-- parallel note -->
+        <path class="edge dash" d="M235,392 v40 h495 v-38" marker-end="url(#b1)"/>
+        <text class="lbl" x="482" y="436" text-anchor="middle">phase 3 needs only phase 0, so it can run in parallel with phases 1–2</text>
+        <text class="s" x="985" y="420">Phase 6 and later:</text>
+        <text class="s" x="985" y="438">DMN, release bundles,</text>
+        <text class="s" x="985" y="456">Flowable 8 line, …</text>
+      </svg>
+    </div>
+  </section>
+
+  <section>
+    <h2>How an existing project adopts it (after phase 2)</h2>
+    <p class="lead">Target: the first task switched over in under a day, with no change to the project's security or other screens. Tasks without a form key keep their hand-coded screens.</p>
+    <div class="fig">
+      <svg viewBox="0 0 1160 170" role="img" aria-label="Five adoption steps: add the BOM and modules; set roles and protected variables; give a task a form key; design its form in the builder; swap the screen for the TaskForm component. Steps three to five repeat for each further task.">
+        <defs>
+          <marker id="b2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--muted)"/></marker>
+        </defs>
+        <rect class="cell" x="20" y="24" width="200" height="74" rx="6"/>
+        <text class="stepn" x="34" y="50">1</text><text class="t2" x="52" y="50">Add the BOM and</text>
+        <text class="t2" x="52" y="70">the modules needed</text>
+        <rect class="cell" x="250" y="24" width="200" height="74" rx="6"/>
+        <text class="stepn" x="264" y="50">2</text><text class="t2" x="282" y="50">Set roles and</text>
+        <text class="t2" x="282" y="70">protected variables</text>
+        <rect class="cell key" x="480" y="24" width="200" height="74" rx="6"/>
+        <text class="stepn" x="494" y="50">3</text><text class="t2" x="512" y="50">Give the task a</text>
+        <text class="m" x="512" y="70">flowable:formKey</text>
+        <rect class="cell key" x="710" y="24" width="200" height="74" rx="6"/>
+        <text class="stepn" x="724" y="50">4</text><text class="t2" x="742" y="50">Design the form</text>
+        <text class="t2" x="742" y="70">in the builder</text>
+        <rect class="cell key" x="940" y="24" width="200" height="74" rx="6"/>
+        <text class="stepn" x="954" y="50">5</text><text class="t2" x="972" y="50">Swap the screen for</text>
+        <text class="m" x="972" y="70">&lt;TaskForm&gt;</text>
+        <line class="edge" x1="222" y1="61" x2="246" y2="61" marker-end="url(#b2)"/>
+        <line class="edge" x1="452" y1="61" x2="476" y2="61" marker-end="url(#b2)"/>
+        <line class="edge" x1="682" y1="61" x2="706" y2="61" marker-end="url(#b2)"/>
+        <line class="edge" x1="912" y1="61" x2="936" y2="61" marker-end="url(#b2)"/>
+        <path class="edge" d="M1040,100 v34 h-460 v-30" marker-end="url(#b2)"/>
+        <text class="lbl" x="810" y="138" text-anchor="middle">repeat for the next task</text>
+        <text class="s" x="20" y="130">Once per project</text>
+        <text class="s" x="20" y="148">(steps 1–2)</text>
+      </svg>
+    </div>
+  </section>
+
+  <section class="cols">
+    <div>
+      <h2>Engineering guardrails</h2>
+      <p class="lead">The rules that keep the modules independent and safe to adopt.</p>
+      <ul class="plain">
+        <li><strong>One repository, one version, one BOM.</strong> All modules are released together, so there's no compatibility matrix between them.</li>
+        <li><strong>CI matrix:</strong> Spring Boot 3.0 and 3.5 × Flowable 7.0 and 7.2 × PostgreSQL and H2, on Java 17.</li>
+        <li><strong>One-way dependencies.</strong> Forms modules don't depend on Flowable; no module depends on the modeller or a later phase.</li>
+        <li><strong>Stable contracts under semantic versioning:</strong> REST endpoints, extension interfaces, BPMN extension elements, component props.</li>
+        <li><strong>Each module owns its tables, settings and endpoints.</strong> Flowable's own tables are never changed.</li>
+        <li><strong>Security stays in the host app.</strong> The kit brings no users or login.</li>
+        <li><strong>No free code in published models.</strong> Only catalogue steps and checked conditions.</li>
+      </ul>
+    </div>
+    <div>
+      <h2>Team and skills</h2>
+      <p class="lead">Mostly existing skills; two new front-end libraries.</p>
+      <div class="tbl">
+        <table>
+          <thead><tr><th>Area</th><th>Skill</th><th>Status</th></tr></thead>
+          <tbody>
+            <tr><td>Back end</td><td>Java 17, Spring Boot 3, Flowable 7</td><td>Existing</td></tr>
+            <tr><td>Front end</td><td>React, npm packages</td><td>Existing</td></tr>
+            <tr><td>Forms</td><td>Form.io builder and renderer</td><td>Proven in the demo</td></tr>
+            <tr><td>Process editor</td><td>bpmn-js extensions and properties panel</td><td style="color:var(--warn)">New: spike first</td></tr>
+            <tr><td>Release</td><td>Maven and npm publishing</td><td>Needs a registry</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="cols">
+    <div>
+      <h2>Risks and mitigations</h2>
+      <div class="tbl">
+        <table>
+          <thead><tr><th>Risk</th><th>Mitigation</th></tr></thead>
+          <tbody>
+            <tr><td>Flowable properties panel for bpmn-js is the largest unknown</td><td>One-week spike at the start of phase 4; phases 1–3 deliver value regardless</td></tr>
+            <tr><td>Upkeep is ours (no vendor support)</td><td>Small, tested modules; open standards; Flowable Enterprise stays an option on the same engine</td></tr>
+            <tr><td>Form.io major versions</td><td>Pin versions; upgrade deliberately with the server-side checks' tests</td></tr>
+            <tr><td>Target projects use different databases</td><td>Migrations per supported database; confirm the list in phase 0</td></tr>
+            <tr><td>Flowable 8 needs Spring Boot 4</td><td>Separate build line later (phase 6); projects stay on 7.x meanwhile</td></tr>
+            <tr><td>Scope creep towards a full platform</td><td>Phase exit criteria; extensions only on a real requirement</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div>
+      <h2>Decisions needed from engineering</h2>
+      <ul class="plain">
+        <li>Which project pilots phases 1–2.</li>
+        <li>Which databases the target projects run (PostgreSQL, Oracle, SQL Server).</li>
+        <li>How those projects authenticate: session login or tokens (JWT/OIDC).</li>
+        <li>Where modules are published: internal Maven repository and npm registry.</li>
+        <li>Team allocation for phases 0–2, and who owns the kit after the PoC.</li>
+      </ul>
+    </div>
+  </section>
+</div>
+</body>
+</html>
