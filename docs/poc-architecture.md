@@ -2,7 +2,7 @@
 
 Status: **draft for review** · Working name: `flowkit` (placeholder, rename freely)
 
-Audience views (open in a browser): [executive overview](diagrams/flowkit-executive.html) ·
+Audience views (open in a browser): [executive overview](diagrams/flowkit-executive.html) · [concept](diagrams/flowkit-concept.html) ·
 [delivery plan](diagrams/flowkit-delivery.html) · [technical architecture](diagrams/flowkit-architecture.html)
 
 ## 1. Goal

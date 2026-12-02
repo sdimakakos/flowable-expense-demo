@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Flowkit Concept</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+/* Layout: one concept picture in three bands (design time, gate, run time), then four principles and a bridge to the detailed modules. */
+:root {
+  --bg: #f4f6f8; --card: #ffffff; --ink: #18212c; --muted: #5a6574; --line: #c3cbd6;
+  --accent: #0d7a6a; --accent-soft: #e2f3ef; --warm: #a8541e; --warm-soft: #fbeee4; --neutral-soft: #eef1f5;
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #11151b; --card: #1a2029; --ink: #e3e8ee; --muted: #9aa5b4; --line: #3c4655;
+  --accent: #3fc6af; --accent-soft: #143a34; --warm: #f0a36b; --warm-soft: #3a2618; --neutral-soft: #222a35; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #11151b; --card: #1a2029; --ink: #e3e8ee; --muted: #9aa5b4; --line: #3c4655;
+  --accent: #3fc6af; --accent-soft: #143a34; --warm: #f0a36b; --warm-soft: #3a2618; --neutral-soft: #222a35; color-scheme: dark }
+
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 15.5px; line-height: 1.55; }
+.wrap { max-width: 1200px; margin: 0 auto; padding-block: 40px 60px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 40px; }
+header { display: grid; gap: 8px; max-width: 76ch; }
+.eyebrow { font-family: var(--mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+h1 { font-size: clamp(26px, 4vw, 36px); line-height: 1.15; margin: 0; font-weight: 600; text-wrap: balance; }
+header p { margin: 0; color: var(--muted); font-size: 16.5px; }
+h2 { font-size: 19px; margin: 0 0 12px; font-weight: 600; }
+code { font-family: var(--mono); font-size: .88em; }
+
+.fig { overflow-x: auto; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 14px; }
+.fig svg { display: block; width: 100%; height: auto; min-width: 920px; }
+figcaption { margin-top: 10px; font-size: 13.5px; color: var(--muted); max-width: 95ch; }
+
+.band { fill: none; stroke: var(--line); stroke-width: 1.2; }
+.gate { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.8; }
+.box  { fill: var(--card); stroke: var(--line); stroke-width: 1.3; }
+.biz  { fill: var(--warm-soft); stroke: var(--warm); stroke-width: 1.4; }
+.dev  { fill: var(--neutral-soft); stroke: var(--line); stroke-width: 1.3; }
+.eng  { fill: var(--card); stroke: var(--accent); stroke-width: 1.8; }
+.note { fill: none; stroke: var(--line); stroke-width: 1.2; stroke-dasharray: 5 4; }
+.edge { fill: none; stroke: var(--muted); stroke-width: 1.5; }
+.bl { fill: var(--muted); font: 600 12px var(--sans); letter-spacing: .06em; }
+.bla { fill: var(--accent); font: 600 12px var(--sans); letter-spacing: .06em; }
+.t  { fill: var(--ink); font: 600 14.5px var(--sans); }
+.ta { fill: var(--accent); font: 600 15px var(--sans); }
+.s  { fill: var(--muted); font: 400 12px var(--sans); }
+.si { fill: var(--ink); font: 400 12.5px var(--sans); }
+.m  { fill: var(--muted); font: 500 11.5px var(--mono); }
+.lbl { fill: var(--ink); font: 500 12px var(--sans); paint-order: stroke; stroke: var(--card); stroke-width: 5px; stroke-linejoin: round; }
+
+.principles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 36px; }
+@media (max-width: 800px) { .principles { grid-template-columns: minmax(0, 1fr); } }
+.principles h3 { margin: 0 0 4px; font-size: 16px; font-weight: 600; }
+.principles p { margin: 0; color: var(--muted); }
+.tbl { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+th { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 600; }
+td code { color: var(--accent); }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <span class="eyebrow">Flowkit · concept for architects</span>
+    <h1>Design time, a gate, run time: the Flowkit idea in one picture</h1>
+    <p>Business users change forms and processes in the browser. Developers supply the building blocks in code. A gate checks every change before it can run, and a Flowable 7 engine inside each application runs only what passed.</p>
+  </header>
+
+  <figure>
+    <div class="fig">
+      <svg viewBox="0 0 1160 610" role="img" aria-label="Three bands. Design time in the browser: a Flowable 6 import feeds converted forms and reused BPMN into the form builder and the process modeller; developers supply a step catalogue that becomes the modeller's palette. A gate checks every save and publish: forms must be enforceable on the server, only catalogue steps, safe conditions, every gateway variable has a source. Run time inside each host app: new form versions are pinned on tasks, new process versions run in the embedded Flowable 7 engine, which calls steps as Spring beans; end users submit task forms, which are checked again. The host app owns login, users, data and the UI shell.">
+        <defs>
+          <marker id="k1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--muted)"/></marker>
+        </defs>
+
+        <!-- ===== Band 1: design time ===== -->
+        <rect class="band" x="20" y="16" width="1120" height="184" rx="8"/>
+        <text class="bl" x="36" y="40">DESIGN TIME · IN THE BROWSER</text>
+
+        <rect class="box" x="40" y="60" width="200" height="96" rx="6"/>
+        <text class="t" x="56" y="86">Flowable 6 import</text>
+        <text class="m" x="56" y="106">.form · formProperty</text>
+        <text class="s" x="56" y="126">converted once,</text>
+        <text class="s" x="56" y="142">with a report</text>
+
+        <rect class="biz" x="300" y="60" width="230" height="96" rx="6"/>
+        <text class="t" x="316" y="86">Form builder</text>
+        <text class="m" x="316" y="106">Form.io</text>
+        <text class="si" x="316" y="128">business users design</text>
+        <text class="si" x="316" y="144">and change forms</text>
+
+        <rect class="biz" x="590" y="60" width="230" height="96" rx="6"/>
+        <text class="t" x="606" y="86">Process modeller</text>
+        <text class="m" x="606" y="106">bpmn.io</text>
+        <text class="si" x="606" y="128">analysts draw flows</text>
+        <text class="si" x="606" y="144">from approved parts</text>
+
+        <rect class="dev" x="880" y="60" width="240" height="96" rx="6"/>
+        <text class="t" x="896" y="86">Step catalogue</text>
+        <text class="m" x="896" y="106">@FlowStep, in code</text>
+        <text class="si" x="896" y="128">developers supply tested</text>
+        <text class="si" x="896" y="144">building blocks</text>
+
+        <line class="edge" x1="242" y1="100" x2="296" y2="100" marker-end="url(#k1)"/>
+        <text class="lbl" x="269" y="92" text-anchor="middle">forms</text>
+        <path class="edge" d="M140,158 v24 h565 v-22" marker-end="url(#k1)"/>
+        <text class="lbl" x="420" y="186" text-anchor="middle">BPMN reused, form parts rewritten</text>
+        <line class="edge" x1="532" y1="100" x2="586" y2="100" marker-end="url(#k1)"/>
+        <text class="lbl" x="559" y="92" text-anchor="middle">pick</text>
+        <line class="edge" x1="878" y1="100" x2="824" y2="100" marker-end="url(#k1)"/>
+        <text class="lbl" x="851" y="92" text-anchor="middle">palette</text>
+
+        <!-- ===== Band 2: gate ===== -->
+        <line class="edge" x1="415" y1="158" x2="415" y2="234" marker-end="url(#k1)"/>
+        <text class="lbl" x="424" y="216">save</text>
+        <line class="edge" x1="760" y1="158" x2="760" y2="234" marker-end="url(#k1)"/>
+        <text class="lbl" x="769" y="216">publish</text>
+
+        <rect class="gate" x="20" y="236" width="1120" height="76" rx="8"/>
+        <text class="bla" x="40" y="262">GATE · NOTHING RUNS UNCHECKED</text>
+        <text class="si" x="40" y="290">form enforceable on the server · only catalogue steps · safe conditions, no free code · every variable a gateway reads has a source · refused with reasons</text>
+
+        <!-- ===== Band 3: run time ===== -->
+        <line class="edge" x1="155" y1="314" x2="155" y2="390" marker-end="url(#k1)"/>
+        <text class="lbl" x="164" y="354">new form version</text>
+        <line class="edge" x1="570" y1="314" x2="570" y2="390" marker-end="url(#k1)"/>
+        <text class="lbl" x="579" y="354">new process version</text>
+
+        <rect class="band" x="20" y="340" width="1120" height="222" rx="8"/>
+        <text class="bl" x="36" y="364">RUN TIME · INSIDE EACH HOST APP (SPRING BOOT 3, JAVA 17+)</text>
+
+        <rect class="box" x="40" y="392" width="230" height="74" rx="6"/>
+        <text class="t" x="56" y="418">Form versions</text>
+        <text class="s" x="56" y="438">one pinned on each task,</text>
+        <text class="s" x="56" y="454">so rules never change mid-task</text>
+
+        <rect class="eng" x="330" y="392" width="480" height="150" rx="8"/>
+        <text class="ta" x="350" y="420">Flowable 7 engine, embedded</text>
+        <text class="si" x="350" y="446">runs published process versions;</text>
+        <text class="si" x="350" y="466">running instances keep the version they started on</text>
+        <text class="s" x="350" y="494">same transaction as the app's own data</text>
+        <text class="s" x="350" y="512">standard BPMN, no proprietary runtime</text>
+
+        <rect class="dev" x="870" y="392" width="250" height="74" rx="6"/>
+        <text class="t" x="886" y="418">Steps</text>
+        <text class="s" x="886" y="438">Spring beans in the host app,</text>
+        <text class="s" x="886" y="454">called through one delegate</text>
+
+        <rect class="biz" x="40" y="482" width="230" height="60" rx="6"/>
+        <text class="t" x="56" y="506">Task forms</text>
+        <text class="s" x="56" y="526">end users fill in tasks</text>
+
+        <rect class="note" x="870" y="482" width="250" height="60" rx="6"/>
+        <text class="t" x="886" y="506">Host app keeps</text>
+        <text class="s" x="886" y="526">login, users, data, UI shell</text>
+
+        <line class="edge" x1="272" y1="429" x2="326" y2="429" marker-end="url(#k1)"/>
+        <text class="lbl" x="299" y="421" text-anchor="middle">pinned</text>
+        <line class="edge" x1="272" y1="512" x2="326" y2="512" marker-end="url(#k1)"/>
+        <text class="lbl" x="299" y="504" text-anchor="middle">re-checked</text>
+        <line class="edge" x1="812" y1="429" x2="866" y2="429" marker-end="url(#k1)"/>
+        <text class="lbl" x="839" y="421" text-anchor="middle">runs</text>
+
+        <text class="s" x="20" y="592">Delivered as independent modules under one version · embedded in each app, no extra service · open source only: Flowable, Form.io, bpmn.io</text>
+      </svg>
+    </div>
+    <figcaption>Business users work in the orange boxes, developers in the grey ones, and the gate and engine (teal) are where the kit enforces the rules. The submit path is checked twice: once when a form design is saved, and again on every submission.</figcaption>
+  </figure>
+
+  <section>
+    <h2>The four ideas behind it</h2>
+    <div class="principles">
+      <div>
+        <h3>Business designs, IT supplies the parts</h3>
+        <p>Forms and flows change without a release. Anything that touches other systems is a step written and tested once by developers, then reused as a block in the modeller.</p>
+      </div>
+      <div>
+        <h3>Nothing runs unchecked</h3>
+        <p>Every save and publish passes the gate. The server enforces exactly what a design says, so no rule is only checked in the browser, and published models can't run arbitrary code.</p>
+      </div>
+      <div>
+        <h3>Versions protect running work</h3>
+        <p>Publishing creates a new version. Running cases keep the process and form versions they started with; only new work picks up the change.</p>
+      </div>
+      <div>
+        <h3>Embedded, modular, standard</h3>
+        <p>Libraries inside each app instead of a central service: one transaction, the app's own security. Independent modules let projects take only what they need. BPMN and Form.io JSON keep the designs portable.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>From concept to modules</h2>
+    <div class="tbl">
+      <table>
+        <thead><tr><th>Concept box</th><th>Modules</th><th>Phase</th></tr></thead>
+        <tbody>
+          <tr><td>Form builder, form versions, task forms</td><td><code>forms-core</code>, <code>forms-starter</code>, <code>taskforms-starter</code>, <code>@flowkit/forms-react</code></td><td>1–2</td></tr>
+          <tr><td>Flowable 6 import</td><td><code>import-core</code>, <code>import-starter</code></td><td>2b</td></tr>
+          <tr><td>Step catalogue, steps</td><td><code>steps-starter</code></td><td>3</td></tr>
+          <tr><td>Process modeller, process versions</td><td><code>modeler-starter</code>, <code>@flowkit/bpmn-flowable</code>, <code>@flowkit/modeler-react</code></td><td>4</td></tr>
+          <tr><td>Gate</td><td>Rules contributed by each installed module through <code>flowkit-api</code> (<code>FormDesignRule</code>, <code>ModelValidationRule</code>)</td><td>1–4</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+</body>
+</html>
