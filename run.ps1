@@ -28,6 +28,7 @@ $commands = [ordered]@{
     'start'   = 'Start PostgreSQL in Docker, run the app on it (data kept)'
     'test'    = 'Run the tests (H2, no Docker needed)'
     'build'   = 'Build the jar into target/ (runs the tests)'
+    'ui'      = 'React UI with hot reload on http://localhost:5173 (the app must run too: dev or start)'
     'stop'    = 'Stop the Docker containers (keeps the data)'
     'reset'   = 'Stop the Docker containers and DELETE all their data (asks first)'
     'help'    = 'List the commands'
@@ -129,6 +130,16 @@ switch ($Command) {
     'start'  { Assert-Docker; Invoke-Native docker @('compose', 'up', '-d', '--wait'); Start-App 'postgres' }
     'test'   { Use-ProjectJdk; Invoke-Native mvn (@('test') + $Rest) }
     'build'  { Use-ProjectJdk; Invoke-Native mvn (@('package') + $Rest) }
+    'ui'     {
+        # Node.js is downloaded into frontend/node by the first Maven build (frontend-maven-plugin in pom.xml)
+        $npm = Join-Path $root 'frontend\node\npm.cmd'
+        if (-not (Test-Path $npm)) { Use-ProjectJdk; Invoke-Native mvn @('generate-resources') }
+        $env:Path = "$(Join-Path $root 'frontend\node');$env:Path"
+        Set-Location (Join-Path $root 'frontend')
+        if (-not (Test-Path 'node_modules')) { Invoke-Native $npm @('ci', '--no-audit', '--no-fund') }
+        Write-Host 'Sign in at http://localhost:5173/login, then edit frontend/src: the page updates as you save.'
+        Invoke-Native $npm (@('run', 'dev') + $Rest)
+    }
     'stop'   {
         if (-not (Test-Docker)) { Write-Host 'Docker is not running, so nothing to stop.'; return }
         Invoke-Native docker @('compose', 'down')

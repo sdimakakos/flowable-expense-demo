@@ -15,7 +15,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 /**
- * Process models for the modeller page (modeler.html, bpmn-js), by process key.
+ * Process models for the Process modeller page (bpmn-js, frontend/src/pages/ProcessModellerPage.jsx), by process key.
  *
  *   draft     -> saved in process_model, may be incomplete; the engine doesn't see it
  *   publish   -> validated (ProcessModelValidator), deployed to Flowable as a new version of the process,

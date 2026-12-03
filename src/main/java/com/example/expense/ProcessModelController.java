@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Process models for the modeller page (modeler.html). See ProcessModelService. MANAGER only (SecurityConfig).
+ * Process models for the Process modeller page (frontend/src/pages/ProcessModellerPage.jsx). See ProcessModelService. MANAGER only (SecurityConfig).
  *   GET    /models                      -> deployed processes and drafts
  *   GET    /models/palette              -> actions, groups, forms, variables the modeller may use
  *   GET    /models/{key}                -> {key, source: draft|published, xml, publishedVersion, ...}

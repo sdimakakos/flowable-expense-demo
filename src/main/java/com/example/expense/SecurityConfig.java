@@ -66,9 +66,10 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/expenses").hasRole("EMPLOYEE")
                 // Form.io designs: anyone logged in can read them (to render), only managers can change them
                 .requestMatchers(HttpMethod.PUT, "/forms/**").hasRole("MANAGER")
-                .requestMatchers("/builder.html").hasRole("MANAGER")
                 // Process modeller (bpmn-js): managers only, reading included (models show the whole process)
-                .requestMatchers("/models", "/models/**", "/modeler.html").hasRole("MANAGER")
+                .requestMatchers("/models", "/models/**").hasRole("MANAGER")
+                // The React app's manager pages (UiController), when opened by their address
+                .requestMatchers(UiController.MANAGER_PAGES).hasRole("MANAGER")
                 .anyRequest().authenticated())
             // Browser: Spring's login page at /login, then a session cookie
             .formLogin(form -> form.defaultSuccessUrl("/", true))

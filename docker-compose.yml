@@ -5,7 +5,7 @@
 #     Stop:   docker compose down          (keeps the data)
 #     Wipe:   docker compose down -v       (deletes ALL data)
 #
-# Processes are designed in the app itself (http://localhost:8080/modeler.html, bpmn-js), so no modeller container.
+# Processes are designed in the app itself (http://localhost:8080/process-modeller, bpmn-js), so no modeller container.
 # Demo credentials only - do not reuse them anywhere real.
 services:
   postgres:

@@ -1,0 +1,13 @@
+.modeller-canvas { background: #fff; border: 1px solid #dee2e6; height: calc(100vh - 170px); min-height: 420px; }
+
+/* Only offer what the server accepts (ProcessModelValidator); the rest is refused anyway */
+.djs-palette .entry[data-action^="create."]:not([data-action="create.start-event"]):not([data-action="create.end-event"]):not([data-action="create.exclusive-gateway"]):not([data-action="create.task"]),
+.djs-context-pad .entry[data-action="append.intermediate-event"] { display: none; }
+
+.has-problem .djs-visual > :first-child { stroke: #dc3545 !important; stroke-width: 3px !important; }
+
+.problems li { cursor: pointer; }
+.problems li:hover { text-decoration: underline; }
+.problems li.none { cursor: default; text-decoration: none; }
+.panel-label { font-size: .8rem; font-weight: 600; margin-bottom: .2rem; }
+code.expr { word-break: break-all; }

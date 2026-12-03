@@ -25,3 +25,8 @@ data/
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# React UI (frontend/): Node.js downloaded by Maven, and packages
+frontend/node/
+frontend/node_modules/
+frontend/dist/

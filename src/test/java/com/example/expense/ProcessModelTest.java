@@ -21,6 +21,8 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.forwardedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -42,8 +44,12 @@ class ProcessModelTest {
     void onlyManagersReachTheModeller() throws Exception {
         mvc.perform(get("/models").with(httpBasic("nikos", "demo"))).andExpect(status().isForbidden());
         mvc.perform(get("/models/expenseApproval").with(httpBasic("anna", "demo"))).andExpect(status().isForbidden());
-        mvc.perform(get("/modeler.html").with(httpBasic("nikos", "demo"))).andExpect(status().isForbidden());
-        mvc.perform(get("/modeler.html").with(httpBasic("maria", "demo"))).andExpect(status().isOk());
+        mvc.perform(get("/process-modeller").with(httpBasic("nikos", "demo"))).andExpect(status().isForbidden());
+        mvc.perform(get("/process-modeller").with(httpBasic("maria", "demo")))
+                .andExpect(status().isOk()).andExpect(forwardedUrl("/index.html"));
+        mvc.perform(get("/form-builder").with(httpBasic("anna", "demo"))).andExpect(status().isForbidden());
+        mvc.perform(get("/form-builder").with(httpBasic("maria", "demo"))).andExpect(forwardedUrl("/index.html"));
+        mvc.perform(get("/modeler.html").with(httpBasic("maria", "demo"))).andExpect(redirectedUrl("/process-modeller"));
     }
 
     @Test

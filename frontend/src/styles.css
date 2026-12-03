@@ -1,0 +1,44 @@
+body { background: #f6f7f9; }
+
+/* ---------------------------------------------------------------- page area, beside the side menu */
+.app-main { padding-left: 56px; min-height: 100vh; }
+.app-main.pinned { padding-left: 216px; }
+.page-title { font-size: 1.5rem; margin: 1.25rem 0 1rem; }
+
+/* ---------------------------------------------------------------- side menu (SideNav.jsx) */
+.sidenav { position: fixed; left: 0; top: 0; bottom: 0; z-index: 1050; box-sizing: border-box;
+  display: flex; flex-direction: column; gap: 4px; padding: 12px 8px; background: #212529;
+  box-shadow: 2px 0 12px rgba(0,0,0,.2); font: 14px/1.2 system-ui, sans-serif; overflow-y: auto; overflow-x: hidden; }
+.sidenav-group { display: flex; flex-direction: column; gap: 4px; }
+.sidenav .item { display: flex; align-items: center; gap: 10px; min-height: 40px; width: 40px; padding: 0 8px; margin: 0;
+  flex: none; box-sizing: border-box; overflow: hidden; white-space: nowrap; border-radius: 10px;
+  color: #ced4da; text-decoration: none; transition: width .15s ease, background .15s; }
+.sidenav:hover .item, .sidenav:focus-within .item, .sidenav.pinned .item { width: 200px; }
+.sidenav button.item { border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
+.sidenav a.item:hover, .sidenav a.item:focus, .sidenav button.item:hover, .sidenav button.item:focus {
+  background: #343a40; color: #fff; outline: none; }
+.sidenav a.item.active { background: #0d6efd; color: #fff; }
+.sidenav svg { flex: none; width: 24px; height: 24px; fill: none; stroke: currentColor;
+  stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.sidenav .pin.pinned svg { fill: currentColor; }
+.sidenav .sep { height: 1px; margin: 4px 6px; background: #495057; flex: none; }
+.sidenav .bottom { margin-top: auto; display: flex; flex-direction: column; gap: 4px; }
+.sidenav .lang select { flex: 1; min-width: 0; padding: 4px 6px; border: 1px solid #495057; border-radius: 6px;
+  background: #2b3035; color: #fff; font: inherit; }
+.sidenav .user { min-height: 48px; cursor: default; padding-right: 4px; }
+.sidenav .avatar { flex: none; width: 24px; height: 24px; border-radius: 50%; background: #495057; color: #fff;
+  display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; text-transform: uppercase; }
+.sidenav .who { display: flex; flex-direction: column; min-width: 0; }
+.sidenav .who b { color: #fff; overflow: hidden; text-overflow: ellipsis; }
+.sidenav .who small { color: #adb5bd; font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+.sidenav .icon-btn { flex: none; margin-left: auto; width: 32px; height: 32px; padding: 4px; border: 0;
+  border-radius: 8px; background: none; color: #ced4da; cursor: pointer; }
+.sidenav .icon-btn:hover, .sidenav .icon-btn:focus { background: #343a40; color: #fff; outline: none; }
+
+@media print {
+  .sidenav { display: none; }
+  .app-main, .app-main.pinned { padding-left: 0; }
+}
+
+/* ---------------------------------------------------------------- expenses page */
+.td-num { text-align: right; white-space: nowrap; }

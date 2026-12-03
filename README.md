@@ -32,10 +32,11 @@ Expense submitted -> amount <= 100? --yes--> Auto-approve -----------------> Not
 - BPMN: `src/main/resources/processes/expense-approval.bpmn20.xml` (auto-deployed on startup)
 - Service task code: `ExpenseActions.java`
 - REST API: `ExpenseController.java`
-- Web UI: `src/main/resources/static/index.html` (React from a CDN, no build step) at http://localhost:8080
+- Web UI: a React app with hooks in `frontend/` (Vite), served by the app at http://localhost:8080, see "Web UI (React)"
 - Task forms: Form.io designs, drawn by the browser and checked by the server; designer at
-  `src/main/resources/static/builder.html`, see "Task forms (Form.io)"
-- Process modeller: bpmn-js at `src/main/resources/static/modeler.html`, see "Design the process visually"
+  http://localhost:8080/form-builder (`frontend/src/pages/FormBuilderPage.jsx`), see "Task forms (Form.io)"
+- Process modeller: bpmn-js at http://localhost:8080/process-modeller (`frontend/src/pages/ProcessModellerPage.jsx`),
+  see "Design the process visually"
 - Security: `SecurityConfig.java`, users and roles in the database (see below)
 - Expense records: the `expense` table (see below), via `ExpenseService` / `ExpenseRepository`
 
@@ -60,7 +61,7 @@ The process only carries what it needs: `expenseId` (link to the row), `amount` 
 
 `ExpenseType.java` (enum): `TRAVEL`, `MEALS`, `ACCOMMODATION`, `EQUIPMENT`, `OTHER`.
 The database and API use only these codes (`expense_type` column, guarded by a `CHECK` constraint);
-**labels and translations live in the React app** (`translations` in `index.html`, English and Greek).
+**labels and translations live in the React app** (`translations` in `frontend/src/i18n.jsx`, English and Greek).
 
 To add a type:
 1. Add the constant to `ExpenseType.java` (never rename or remove one that rows use).
@@ -70,9 +71,9 @@ To add a type:
    alter table expense add constraint ck_expense_type
        check (expense_type in ('TRAVEL', 'MEALS', 'ACCOMMODATION', 'EQUIPMENT', 'OTHER', 'TRAINING'));
    ```
-3. Add its label to every language in `index.html` (a missing label shows the code).
+3. Add its label to every language in `frontend/src/i18n.jsx` (a missing label shows the code).
 4. Add it to the `expenseType` select in the review form (`src/main/resources/forms/expense-review.json`,
-   or in the builder) and its Greek label under `formio` in `index.html`.
+   or in the builder) and its Greek label under `formio` in `frontend/src/i18n.jsx`.
 
 ## Users, roles and login (Spring Security)
 
@@ -136,6 +137,7 @@ The submitting employee is taken from the login, and the approving manager is re
 .\run.ps1 dev      # app on in-memory H2
 .\run.ps1 start    # PostgreSQL in Docker + app on it
 .\run.ps1 test     # tests; extra args go to Maven, e.g. .\run.ps1 test -Dtest=TaskFormTest
+.\run.ps1 ui       # React UI with hot reload on http://localhost:5173 (run dev or start too)
 .\run.ps1 stop     # stop the containers, keep the data   (reset: delete the data, asks first)
 ```
 
@@ -152,6 +154,9 @@ mvn spring-boot:run      # or: mvn test  (process, security, expense table and t
 ```
 
 By default the app uses an in-memory H2 database: all data is lost on restart.
+
+The first build downloads Node.js into `frontend/node` and the UI's packages into `frontend/node_modules`
+(about a minute); later builds reuse them. No Node.js installation is needed.
 
 ### Run on PostgreSQL (data survives restarts)
 
@@ -170,9 +175,39 @@ docker compose down -v   # stop and delete all data
 
 Tests (`mvn test`) always use H2, so they don't need Docker.
 
+## Web UI (React)
+
+One React app (function components and hooks) in `frontend/`, built with [Vite](https://vite.dev).
+Maven builds it (`frontend-maven-plugin` in `pom.xml`, with its own Node.js) into `frontend/dist` and copies that
+into the jar's `static/` folder, so `mvn spring-boot:run`, `mvn package` and `run.ps1` work as before.
+
+| Page | Address | Who | File (in `frontend/`) |
+|---|---|---|---|
+| Expenses: submit, manager tasks with their Form.io forms, the list | `/` | everyone | `src/pages/ExpensesPage.jsx` |
+| Form builder (Form.io) | `/form-builder` | managers | `src/pages/FormBuilderPage.jsx` |
+| Process modeller (bpmn-js) | `/process-modeller` | managers | `src/pages/ProcessModellerPage.jsx`, `src/modeller/` |
+
+- **Side menu** (`src/SideNav.jsx`): the pages, the language, who is signed in, Log out, and a pin that keeps it open.
+  Managers see the two design pages; the server refuses those pages and their APIs to anyone else anyway.
+- **Switching pages** happens in the browser (React Router). Opening an address directly or reloading works too:
+  `UiController` returns the app for `/form-builder` and `/process-modeller`. The old `builder.html` and
+  `modeler.html` addresses redirect to them.
+- **Shared code**: `src/api.js` (calls with the CSRF token; back to the login page when the session ends),
+  `src/i18n.jsx` (translations and the language choice), `src/session.jsx` (the signed-in user from `GET /me`),
+  `src/useStoredState.js` (settings remembered in the browser: language, pinned menu).
+- **Libraries** come from npm (`frontend/package.json`), not CDNs: React, React Router, Bootstrap 4 and Font Awesome 4
+  (Form.io draws with them), Form.io, bpmn-js. The two design pages are loaded only when opened.
+- **Working on the UI**: `.\run.ps1 ui` starts Vite on http://localhost:5173 with hot reload. It sends API calls to the
+  app on port 8080, so run `.\run.ps1 dev` (or `start`) as well, and sign in at http://localhost:5173/login.
+- **Skip the UI build** when only Java changed: `mvn test "-Dskip.npm" "-Dskip.installnodenpm"`
+  (the app then serves the last `frontend/dist`).
+- **VS Code / Eclipse**: `pom.xml` tells their Maven support (m2e) to skip the UI build. After changing `pom.xml`,
+  accept the "update project configuration" prompt; until then the IDE may run `npm ci`, which empties
+  `frontend/node_modules` in the middle of other builds.
+
 ## Design the process visually (Process modeller, bpmn.io)
 
-Sign in as **maria** (manager) and open **Process modeller** (http://localhost:8080/modeler.html).
+Sign in as **maria** (manager) and open **Process modeller** in the side menu (http://localhost:8080/process-modeller).
 It is [bpmn-js](https://bpmn.io) inside the app: same login, same roles, no extra container.
 It opens `expenseApproval` from the engine; the BPMN file carries a diagram (`bpmndi`) for that.
 
@@ -259,10 +294,10 @@ required, read-only and rules are written once:
 How it fits together:
 
 ```
-builder.html (Form.io builder) --PUT /forms/expense-review--> form_definition table (v1, v2, ...)
+Form builder (Form.io)        --PUT /forms/expense-review--> form_definition table (v1, v2, ...)
                                   refused if the server couldn't enforce the design
 task created  --> FormVersionPinning stores the current version on the task (task variable "formVersion")
-index.html "Open form": GET /tasks/{id}/form  -> the task's design + current values + editable keys
+Expenses "Open form":   GET /tasks/{id}/form  -> the task's design + current values + editable keys
                                                  --> Form.io renders it, pre-filled
                         submit                -> POST /tasks/{id}/form with the editable values
                                                  -> server checks them against the same design,
@@ -288,9 +323,8 @@ index.html "Open form": GET /tasks/{id}/form  -> the task's design + current val
 - **Built-in default**: `src/main/resources/forms/expense-review.json`, used until a version is saved.
 - **Quick Approve** on the main page uses `POST /tasks/{id}/complete`, which goes through the same design.
   Rejecting needs a reason, so it's done in the form.
-- **Languages**: the Form.io labels are English in the design and translated in `index.html` (`translations.el.formio`).
+- **Languages**: the Form.io labels are English in the design and translated in `frontend/src/i18n.jsx` (`translations.el.formio`).
   A label you add in the builder shows in English until you add its translation there.
-- The pages load Form.io, Bootstrap (builder only) and Font Awesome (builder only) from public CDNs.
 - Tests: `FormIoFormTest` (reading designs, checks, JSONLogic), `TaskFormTest` (submits, pinning),
   `FormDefinitionTest` (saving, refused designs, requirements).
 

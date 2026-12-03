@@ -40,7 +40,7 @@
 
       <rect class="box" x="740" y="24" width="220" height="52" rx="4"/>
       <text class="t" x="850" y="46" text-anchor="middle">Process modeller (bpmn-js)</text>
-      <text class="s" x="850" y="64" text-anchor="middle">modeler.html, managers only</text>
+      <text class="s" x="850" y="64" text-anchor="middle">/process-modeller, managers only</text>
 
       <line class="edge" x1="642" y1="42" x2="738" y2="42" marker-end="url(#ar)"/>
       <line class="edge" x1="738" y1="60" x2="642" y2="60" marker-end="url(#ar)"/>
@@ -57,12 +57,12 @@
 
       <rect class="box" x="20" y="400" width="170" height="70" rx="4"/>
       <text class="t" x="105" y="424" text-anchor="middle">Web UI</text>
-      <text class="m" x="105" y="442" text-anchor="middle">index.html</text>
+      <text class="m" x="105" y="442" text-anchor="middle">React app: /</text>
       <text class="s" x="105" y="459" text-anchor="middle">React + Form.io renderer</text>
 
       <rect class="box" x="20" y="600" width="170" height="70" rx="4"/>
       <text class="t" x="105" y="624" text-anchor="middle">Form builder</text>
-      <text class="m" x="105" y="642" text-anchor="middle">builder.html</text>
+      <text class="m" x="105" y="642" text-anchor="middle">/form-builder</text>
       <text class="s" x="105" y="659" text-anchor="middle">Form.io drag-and-drop</text>
 
       <!-- ===== App container ===== -->
