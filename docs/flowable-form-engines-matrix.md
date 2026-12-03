@@ -8,7 +8,7 @@ official feature table for this, so check details against the version you would 
 | Edition | Form technology | Status |
 |---|---|---|
 | Open Source **6.x** | Form engine: `.form` JSON definitions, `FormRepositoryService` / `FormService`, form instances | Last release **6.8.1**. Spring Boot 2 only. |
-| Open Source **7.x** (this demo uses 7.1.0, with Form.io instead: see the end) | **Form properties** declared in the BPMN (`flowable:formProperty`), read and submitted through the engine's `org.flowable.engine.FormService` | Built into the process engine |
+| Open Source **7.x** (this demo uses 7.2.0, with Form.io instead: see the end) | **Form properties** declared in the BPMN (`flowable:formProperty`), read and submitted through the engine's `org.flowable.engine.FormService` | Built into the process engine |
 | Open Source **7.x** | `formKey` on start events and user tasks | Just a name your UI can use to choose a screen |
 | Open Source **7.x** | `flowable-form-api` / `flowable-form-model` jars | Interfaces and model classes only, with **no engine** behind them. Flowable's Enterprise products implement them. |
 | Enterprise (Flowable Work, Design) | Its own form engine with a separate code base. Open Source forms don't carry over. | Commercial |

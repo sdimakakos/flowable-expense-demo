@@ -7,7 +7,6 @@
   <style>
     body { font-family: system-ui, sans-serif; max-width: 960px; margin: 24px auto; padding: 0 16px; color: #222; }
     h1 { font-size: 1.5rem; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-    h1 .spacer { flex: 1; }
     section { border: 1px solid #ddd; border-radius: 8px; padding: 16px; margin-bottom: 16px; overflow-x: auto; }
     h2 { font-size: 1.1rem; margin-top: 0; }
     input, select { padding: 6px; margin: 0 8px 8px 0; }
@@ -37,6 +36,7 @@
   <!-- Form.io renderer (MIT): draws the task forms designed in builder.html -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/formiojs@4.21.7/dist/formio.full.min.css">
   <script src="https://cdn.jsdelivr.net/npm/formiojs@4.21.7/dist/formio.full.min.js"></script>
+  <script src="/nav.js" defer></script>
 </head>
 <body>
 <div id="root"></div>
@@ -54,8 +54,6 @@
     en: {
       title: 'Expense Approval',
       refresh: 'Refresh',
-      signedInAs: 'Signed in as',
-      logout: 'Log out',
       loading: 'Loading…',
       submitTitle: 'Submit an expense',
       type: 'Type',
@@ -70,7 +68,6 @@
       approve: 'Approve',
       openForm: 'Open form',
       closeForm: 'Close form',
-      formBuilder: 'Form builder',
       allExpenses: 'All expenses',
       myExpenses: 'My expenses',
       nothingYet: 'Nothing submitted yet.',
@@ -80,7 +77,6 @@
       auto: 'automatic',
       notAllowed: 'Not allowed for your role',
       requestFailed: 'Request failed',
-      roles: { EMPLOYEE: 'Employee', MANAGER: 'Manager' },
       expenseType: {
         TRAVEL: 'Travel',
         MEALS: 'Meals',
@@ -97,8 +93,6 @@
     el: {
       title: 'Έγκριση εξόδων',
       refresh: 'Ανανέωση',
-      signedInAs: 'Συνδεδεμένος ως',
-      logout: 'Αποσύνδεση',
       loading: 'Φόρτωση…',
       submitTitle: 'Υποβολή εξόδου',
       type: 'Τύπος',
@@ -113,7 +107,6 @@
       approve: 'Έγκριση',
       openForm: 'Άνοιγμα φόρμας',
       closeForm: 'Κλείσιμο φόρμας',
-      formBuilder: 'Σχεδίαση φορμών',
       allExpenses: 'Όλα τα έξοδα',
       myExpenses: 'Τα έξοδά μου',
       nothingYet: 'Δεν έχει υποβληθεί τίποτα ακόμη.',
@@ -123,7 +116,6 @@
       auto: 'αυτόματα',
       notAllowed: 'Δεν επιτρέπεται για τον ρόλο σας',
       requestFailed: 'Το αίτημα απέτυχε',
-      roles: { EMPLOYEE: 'Υπάλληλος', MANAGER: 'Διευθυντής' },
       expenseType: {
         TRAVEL: 'Ταξίδι',
         MEALS: 'Γεύματα',
@@ -161,9 +153,8 @@
   };
   // Form.io wants { el: {...}, en: {...} }
   const formioI18n = Object.fromEntries(Object.entries(translations).map(([code, d]) => [code, d.formio || {}]));
-  const languages = { en: 'English', el: 'Ελληνικά' };
 
-  // Remember the chosen language in this browser (best effort: storage can be blocked)
+  // The side menu (nav.js) owns the language choice and saves it; this only reads it (best effort: storage can be blocked)
   function loadLanguage() {
     try {
       const saved = localStorage.getItem('lang');
@@ -171,9 +162,6 @@
     } catch (e) {}
     const browser = (navigator.language || 'en').slice(0, 2);
     return translations[browser] ? browser : 'en';
-  }
-  function saveLanguage(lang) {
-    try { localStorage.setItem('lang', lang); } catch (e) {}
   }
 
   // t('submit'), t('expenseType.TRAVEL'): current language -> English -> the key's last part (the code)
@@ -222,11 +210,6 @@
       throw new ApiError(res.status, `${method} ${url} (${res.status}) ${detail}`.trim());
     }
     return res.json();
-  }
-
-  async function logout() {
-    await fetch('/logout', { method: 'POST', headers: { 'X-XSRF-TOKEN': csrfToken() } });
-    window.location.href = '/login?logout';
   }
 
   // ---------------------------------------------------------------------------
@@ -404,7 +387,13 @@
     const isManager = me?.roles.includes('MANAGER');
     const isEmployee = me?.roles.includes('EMPLOYEE');
 
-    useEffect(() => { document.documentElement.lang = lang; saveLanguage(lang); }, [lang]);
+    useEffect(() => { document.documentElement.lang = lang; }, [lang]);
+    // The side menu announces a new language choice
+    useEffect(() => {
+      const onLanguage = e => { if (translations[e.detail]) setLang(e.detail); };
+      window.addEventListener('app-language', onLanguage);
+      return () => window.removeEventListener('app-language', onLanguage);
+    }, []);
 
     function showError(e) {
       setError(e instanceof ApiError && e.status === 403 ? t('notAllowed') : `${t('requestFailed')}: ${e.message}`);
@@ -439,18 +428,7 @@
 
     return (
       <I18n.Provider value={{ lang, t }}>
-        <h1>
-          {t('title')} <button onClick={() => refresh()}>{t('refresh')}</button>
-          <span className="spacer"></span>
-          <select value={lang} onChange={e => setLang(e.target.value)} aria-label="Language">
-            {Object.entries(languages).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
-          </select>
-        </h1>
-        <p>
-          {t('signedInAs')} <b>{me.username}</b> ({me.roles.map(r => t(`roles.${r}`)).join(', ')}){' '}
-          <button onClick={logout}>{t('logout')}</button>
-          {isManager && <> · <a href="/builder.html">{t('formBuilder')}</a></>}
-        </p>
+        <h1>{t('title')}</h1>
         {error && <p className="error">{error}</p>}
         {isEmployee && <SubmitForm types={types} onSubmitted={() => refresh()} onError={showError} />}
         {isManager && <ManagerTasks tasks={tasks} onDecide={handleDecide}

@@ -7,13 +7,16 @@ import org.flowable.engine.runtime.ProcessInstance;
 import org.flowable.task.api.Task;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+// Same test configuration as the MockMvc tests, so all share one Spring context and one H2 database
 @SpringBootTest
+@AutoConfigureMockMvc
 class ExpenseProcessTest {
 
     @Autowired RuntimeService runtimeService;

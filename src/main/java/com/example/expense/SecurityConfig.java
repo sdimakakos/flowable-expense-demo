@@ -67,6 +67,8 @@ public class SecurityConfig {
                 // Form.io designs: anyone logged in can read them (to render), only managers can change them
                 .requestMatchers(HttpMethod.PUT, "/forms/**").hasRole("MANAGER")
                 .requestMatchers("/builder.html").hasRole("MANAGER")
+                // Process modeller (bpmn-js): managers only, reading included (models show the whole process)
+                .requestMatchers("/models", "/models/**", "/modeler.html").hasRole("MANAGER")
                 .anyRequest().authenticated())
             // Browser: Spring's login page at /login, then a session cookie
             .formLogin(form -> form.defaultSuccessUrl("/", true))

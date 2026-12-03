@@ -9,10 +9,15 @@
   Variables: expenseId, employee, amount (Number), expenseType (from ExpenseService),
              approved (Boolean) and comment (String, optional) from the review form,
              decidedBy (set by the server), outcome (set by ExpenseActions.notify)
+  Diagram: the bpmndi section at the end holds the layout, so the process modeller (modeler.html, bpmn-js)
+  can show and edit it. Versions published from the modeller are deployed as newer versions of this process.
 -->
 <definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
              xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
              xmlns:flowable="http://flowable.org/bpmn"
+             xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+             xmlns:omgdc="http://www.omg.org/spec/DD/20100524/DC"
+             xmlns:omgdi="http://www.omg.org/spec/DD/20100524/DI"
              targetNamespace="http://example.com/expenses">
 
     <process id="expenseApproval" name="Expense Approval" isExecutable="true">
@@ -21,13 +26,12 @@
         <sequenceFlow id="f1" sourceRef="start" targetRef="amountCheck"/>
 
         <!-- Exclusive gateway: route on the amount -->
-        <exclusiveGateway id="amountCheck" name="Amount above 100?"/>
+        <!-- default="f3": anything not auto-approved goes to a manager, so no amount can get stuck here -->
+        <exclusiveGateway id="amountCheck" name="Amount above 100?" default="f3"/>
         <sequenceFlow id="f2" sourceRef="amountCheck" targetRef="autoApprove">
             <conditionExpression xsi:type="tFormalExpression"><![CDATA[${amount <= 100}]]></conditionExpression>
         </sequenceFlow>
-        <sequenceFlow id="f3" sourceRef="amountCheck" targetRef="managerReview">
-            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${amount > 100}]]></conditionExpression>
-        </sequenceFlow>
+        <sequenceFlow id="f3" sourceRef="amountCheck" targetRef="managerReview"/>
 
         <!-- Service task: calls the Spring bean "expenseActions" -->
         <serviceTask id="autoApprove" name="Auto-approve"
@@ -44,13 +48,12 @@
                   flowable:formKey="expense-review"/>
         <sequenceFlow id="f5" sourceRef="managerReview" targetRef="decision"/>
 
-        <exclusiveGateway id="decision" name="Approved?"/>
+        <!-- default="f7": not approved = rejected -->
+        <exclusiveGateway id="decision" name="Approved?" default="f7"/>
         <sequenceFlow id="f6" sourceRef="decision" targetRef="notifyApproved">
             <conditionExpression xsi:type="tFormalExpression"><![CDATA[${approved}]]></conditionExpression>
         </sequenceFlow>
-        <sequenceFlow id="f7" sourceRef="decision" targetRef="notifyRejected">
-            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${!approved}]]></conditionExpression>
-        </sequenceFlow>
+        <sequenceFlow id="f7" sourceRef="decision" targetRef="notifyRejected"/>
 
         <serviceTask id="notifyApproved" name="Notify: approved"
                      flowable:expression="${expenseActions.notify(execution, 'APPROVED')}"/>
@@ -62,4 +65,28 @@
         <sequenceFlow id="f9" sourceRef="notifyRejected" targetRef="endRejected"/>
         <endEvent id="endRejected" name="Rejected"/>
     </process>
+
+    <!-- Layout only (bpmn-js needs it to draw the process); the engine ignores it -->
+    <bpmndi:BPMNDiagram id="expenseApproval_diagram">
+        <bpmndi:BPMNPlane id="expenseApproval_plane" bpmnElement="expenseApproval">
+            <bpmndi:BPMNShape id="start_di" bpmnElement="start"><omgdc:Bounds x="100" y="182" width="36" height="36"/></bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="amountCheck_di" bpmnElement="amountCheck" isMarkerVisible="true"><omgdc:Bounds x="180" y="175" width="50" height="50"/></bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="autoApprove_di" bpmnElement="autoApprove"><omgdc:Bounds x="300" y="60" width="100" height="80"/></bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="managerReview_di" bpmnElement="managerReview"><omgdc:Bounds x="300" y="260" width="100" height="80"/></bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="decision_di" bpmnElement="decision" isMarkerVisible="true"><omgdc:Bounds x="460" y="275" width="50" height="50"/></bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="notifyApproved_di" bpmnElement="notifyApproved"><omgdc:Bounds x="580" y="60" width="100" height="80"/></bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="endApproved_di" bpmnElement="endApproved"><omgdc:Bounds x="742" y="82" width="36" height="36"/></bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="notifyRejected_di" bpmnElement="notifyRejected"><omgdc:Bounds x="580" y="380" width="100" height="80"/></bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="endRejected_di" bpmnElement="endRejected"><omgdc:Bounds x="742" y="402" width="36" height="36"/></bpmndi:BPMNShape>
+            <bpmndi:BPMNEdge id="f1_di" bpmnElement="f1"><omgdi:waypoint x="136" y="200"/><omgdi:waypoint x="180" y="200"/></bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="f2_di" bpmnElement="f2"><omgdi:waypoint x="205" y="175"/><omgdi:waypoint x="205" y="100"/><omgdi:waypoint x="300" y="100"/></bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="f3_di" bpmnElement="f3"><omgdi:waypoint x="205" y="225"/><omgdi:waypoint x="205" y="300"/><omgdi:waypoint x="300" y="300"/></bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="f4_di" bpmnElement="f4"><omgdi:waypoint x="400" y="100"/><omgdi:waypoint x="580" y="100"/></bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="f5_di" bpmnElement="f5"><omgdi:waypoint x="400" y="300"/><omgdi:waypoint x="460" y="300"/></bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="f6_di" bpmnElement="f6"><omgdi:waypoint x="485" y="275"/><omgdi:waypoint x="485" y="180"/><omgdi:waypoint x="630" y="180"/><omgdi:waypoint x="630" y="140"/></bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="f7_di" bpmnElement="f7"><omgdi:waypoint x="485" y="325"/><omgdi:waypoint x="485" y="420"/><omgdi:waypoint x="580" y="420"/></bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="f8_di" bpmnElement="f8"><omgdi:waypoint x="680" y="100"/><omgdi:waypoint x="742" y="100"/></bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="f9_di" bpmnElement="f9"><omgdi:waypoint x="680" y="420"/><omgdi:waypoint x="742" y="420"/></bpmndi:BPMNEdge>
+        </bpmndi:BPMNPlane>
+    </bpmndi:BPMNDiagram>
 </definitions>

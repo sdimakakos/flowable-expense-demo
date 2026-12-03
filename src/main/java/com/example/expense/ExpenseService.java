@@ -39,7 +39,7 @@ public class ExpenseService {
             ProcessInstance pi = runtimeService.startProcessInstanceByKey("expenseApproval", Map.of(
                     "expenseId", id,
                     "employee", employee,
-                    "amount", amount.doubleValue(),      // the gateway compares ${amount > 100}
+                    "amount", amount.doubleValue(),      // the gateway compares ${amount <= 100}
                     "expenseType", type.name()));         // available for routing by type later
             expenses.linkProcess(id, pi.getId());
         } finally {

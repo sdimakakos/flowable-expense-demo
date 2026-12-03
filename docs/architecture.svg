@@ -36,17 +36,17 @@
       <!-- ===== Source files on top ===== -->
       <rect class="box" x="400" y="24" width="240" height="52" rx="4"/>
       <text class="m" x="520" y="46" text-anchor="middle" style="fill:var(--ink);font-weight:500">expense-approval.bpmn20.xml</text>
-      <text class="s" x="520" y="64" text-anchor="middle">process definition, source of truth</text>
+      <text class="s" x="520" y="64" text-anchor="middle">deployed at startup (version 1)</text>
 
-      <rect class="box dash" x="740" y="24" width="220" height="52" rx="4"/>
-      <text class="t" x="850" y="46" text-anchor="middle">Flowable Modeler 6.8</text>
-      <text class="s" x="850" y="64" text-anchor="middle">optional, Docker :8081</text>
+      <rect class="box" x="740" y="24" width="220" height="52" rx="4"/>
+      <text class="t" x="850" y="46" text-anchor="middle">Process modeller (bpmn-js)</text>
+      <text class="s" x="850" y="64" text-anchor="middle">modeler.html, managers only</text>
 
       <line class="edge" x1="642" y1="42" x2="738" y2="42" marker-end="url(#ar)"/>
       <line class="edge" x1="738" y1="60" x2="642" y2="60" marker-end="url(#ar)"/>
-      <text class="lbl" x="690" y="37" text-anchor="middle">import</text>
-      <text class="lbl" x="690" y="74" text-anchor="middle">export</text>
-      <text class="m" x="690" y="96" text-anchor="middle">designer.ps1</text>
+      <text class="lbl" x="690" y="37" text-anchor="middle">opens</text>
+      <text class="lbl" x="690" y="74" text-anchor="middle">download</text>
+      <text class="m" x="690" y="96" text-anchor="middle">/models</text>
 
       <!-- ===== Clients ===== -->
       <text class="sec" x="20" y="132">BROWSER &amp; SCRIPTS</text>

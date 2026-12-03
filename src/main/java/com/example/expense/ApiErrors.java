@@ -24,4 +24,14 @@ public class ApiErrors {
         body.put("errors", e.errors());
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
     }
+
+    /** Process models from the modeller: {"status": 400, "message": "...", "problems": [{"elementId", "message"}]} */
+    @ExceptionHandler(ModelValidationException.class)
+    ResponseEntity<Map<String, Object>> modelNotValid(ModelValidationException e) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("status", 400);
+        body.put("message", e.getMessage());
+        body.put("problems", e.problems());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
+    }
 }

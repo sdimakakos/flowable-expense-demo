@@ -1,6 +1,6 @@
 # Flowable Expense Approval Demo
 
-Spring Boot 3 + Flowable 7 (embedded engine) + H2 in-memory DB (default) or PostgreSQL (`postgres` profile). Java 25 (LTS), Maven.
+Spring Boot 3 + Flowable 7.2 (embedded engine) + H2 in-memory DB (default) or PostgreSQL (`postgres` profile). Java 25 (LTS), Maven.
 
 ## Architecture
 
@@ -17,7 +17,8 @@ The teal numbers follow one expense over 100 from submission to decision:
 6. The gateway reads `${approved}`; the notify step calls `ExpenseActions`, which updates the expense status.
 
 Separately, the Form builder saves new design versions to `form_definition` (`expense-review.json` is the built-in
-version 0), and the BPMN file is deployed at startup and can be edited in the optional Modeler via `designer.ps1`.
+version 0). The BPMN file is deployed at startup; the Process modeller (bpmn-js) publishes newer versions of it
+after the server has checked them (`ProcessModelService`, see "Design the process visually").
 The diagram is `docs/architecture.svg`; edit it by hand when the architecture changes.
 
 ## The process
@@ -34,6 +35,7 @@ Expense submitted -> amount <= 100? --yes--> Auto-approve -----------------> Not
 - Web UI: `src/main/resources/static/index.html` (React from a CDN, no build step) at http://localhost:8080
 - Task forms: Form.io designs, drawn by the browser and checked by the server; designer at
   `src/main/resources/static/builder.html`, see "Task forms (Form.io)"
+- Process modeller: bpmn-js at `src/main/resources/static/modeler.html`, see "Design the process visually"
 - Security: `SecurityConfig.java`, users and roles in the database (see below)
 - Expense records: the `expense` table (see below), via `ExpenseService` / `ExpenseRepository`
 
@@ -46,9 +48,11 @@ Expense submitted -> amount <= 100? --yes--> Auto-approve -----------------> Not
 | The process: where each expense is in the flow, open tasks, audit history | `act_*` tables | Flowable |
 | Form.io form designs, every saved version (the only description of a task form) | `form_definition` table | Flyway (`V4__create_form_definition_table.sql`), `FormDefinitionRepository` |
 | Which design version a waiting task uses | task variable `formVersion` (`act_ru_variable`) | `FormVersionPinning` |
+| Process drafts from the modeller, and who published which version | `process_model`, `process_publication` tables | Flyway (`V5__create_process_model_tables.sql`), `ProcessModelRepository` |
+| Published process versions (the BPMN the engine runs) | `act_re_deployment`, `act_re_procdef`, `act_ge_bytearray` | Flowable |
 
 The process only carries what it needs: `expenseId` (link to the row), `amount` (read by the
-`${amount > 100}` gateway), `employee` and `expenseType` (for logs and possible routing by type).
+`${amount <= 100}` gateway), `employee` and `expenseType` (for logs and possible routing by type).
 `ExpenseService.submit` inserts the row and starts the process **in one transaction**, and the
 `notify` step updates the row's status in Flowable's transaction, so the two never disagree.
 
@@ -114,6 +118,14 @@ The submitting employee is taken from the login, and the approving manager is re
 | GET | `/forms/{key}[?version=n]` | A Form.io design: `{formKey, version, schema}`, latest by default (0 = built-in) | anyone logged in |
 | GET | `/forms/{key}/requirements` | What the BPMN needs from that design (variables its gateway reads, server-owned variables) | anyone logged in |
 | PUT | `/forms/{key}` | Save a Form.io schema as a new version; returns `{formKey, version, warnings}`, or 400 with `errors` | MANAGER |
+| GET | `/models` | Deployed processes and modeller drafts | MANAGER |
+| GET | `/models/palette` | What the modeller may use: actions, groups, forms, variables | MANAGER |
+| GET | `/models/{key}` | BPMN XML: the draft if there is one, else the latest deployed version | MANAGER |
+| PUT | `/models/{key}` | Save BPMN XML (body, `application/xml`) as the draft; returns `{key, problems}` | MANAGER |
+| DELETE | `/models/{key}/draft` | Discard the draft | MANAGER |
+| POST | `/models/{key}/validate` | Check BPMN XML (body) without saving; returns `{problems}` | MANAGER |
+| POST | `/models/{key}/publish` | Check and deploy as a new process version; 400 with `problems` if refused | MANAGER |
+| GET | `/models/{key}/publications` | Who published which version when | MANAGER |
 
 ## Run
 
@@ -123,10 +135,8 @@ The submitting employee is taken from the login, and the approving manager is re
 .\run.ps1          # list the commands
 .\run.ps1 dev      # app on in-memory H2
 .\run.ps1 start    # PostgreSQL in Docker + app on it
-.\run.ps1 full     # PostgreSQL + Flowable Modeler + app
 .\run.ps1 test     # tests; extra args go to Maven, e.g. .\run.ps1 test -Dtest=TaskFormTest
 .\run.ps1 stop     # stop the containers, keep the data   (reset: delete the data, asks first)
-.\run.ps1 import   # / export: move the BPMN to and from the Modeler (scripts/designer.ps1)
 ```
 
 It finds an installed JDK matching `<java.version>` in `pom.xml` and uses it for that run only,
@@ -160,36 +170,36 @@ docker compose down -v   # stop and delete all data
 
 Tests (`mvn test`) always use H2, so they don't need Docker.
 
-## Design the process visually (Flowable Modeler)
+## Design the process visually (Process modeller, bpmn.io)
 
-`docker-compose.yml` includes the **Flowable UI 6.8.0 Modeler** under the `designer` profile.
-It is the last open-source Flowable designer (archived, unmaintained): fine locally, never expose it.
-It stores models in its own `flowable_ui` database, separate from the app's `flowable` database.
+Sign in as **maria** (manager) and open **Process modeller** (http://localhost:8080/modeler.html).
+It is [bpmn-js](https://bpmn.io) inside the app: same login, same roles, no extra container.
+It opens `expenseApproval` from the engine; the BPMN file carries a diagram (`bpmndi`) for that.
 
-```powershell
-docker compose --profile designer up -d     # PostgreSQL + Modeler (first start ~1 min)
-```
+What a manager can do, and what keeps it safe:
 
-Open http://localhost:8081/flowable-ui/modeler and sign in with **admin / test** (local demo account).
+| In the modeller | What the server allows (`ProcessModelValidator`) |
+|---|---|
+| Start/end events, tasks, exclusive and parallel gateways, flows | Only these; no scripts, listeners, timers, sub-processes, multi-instance |
+| **User task**: pick a group and a Form.io form from lists | The group is in the catalogue; the form has a design; no fixed assignee |
+| **Service task**: pick an action from a list | The expression is exactly one catalogue action (`ProcessModelCatalog`); no Java class or free expression |
+| **Condition** on a flow: variable, operator, value (or as text) | Only variables, numbers, `'text'`, comparisons, and/or/not; no method calls, so no beans and no `execution` |
+| | Every variable a condition reads is set by the start, an action or a form field |
+| Gateway: pick a flow and **Make default** | A gateway with several ways out has a default flow (no instance can get stuck), and every step is connected |
+| | A variable read right after a user task is a required, editable field of its form (the form builder checks the same from its side) |
+| | Flowable's own validator finds nothing the engine would refuse |
 
-The workflow: the BPMN file in this project is the source of truth; the Modeler is just an editor.
-
-```powershell
-.\scripts\designer.ps1 import    # first time: load the project's BPMN into the Modeler
-# ...edit and save the "Expense Approval" model in the browser...
-.\scripts\designer.ps1 export    # write it back to src/main/resources/processes/expense-approval.bpmn20.xml
-mvn test                         # check the changed process still behaves
-```
-
-Restart the app to deploy the change. Flowable creates a **new version** of `expenseApproval`:
-new expenses use it, expenses already in progress finish on the version they started with.
+- **Save draft** stores the XML in `process_model` (incomplete models are fine) and lists the problems.
+- **Validate** checks without saving; problems are listed and outlined in red, click one to select the element.
+- **Publish** checks again and deploys it as a **new version** of the process (`process_publication` keeps who and when).
+  New expenses use it; expenses already in progress finish on the version they started with.
+- **Download BPMN** gives the XML, e.g. to replace `src/main/resources/processes/expense-approval.bpmn20.xml`.
 
 Notes:
-- The Modeler only edits the diagram. Java code it refers to (e.g. `${expenseActions.notify(...)}`)
-  must exist in `ExpenseActions.java`; a typo only shows up when that step runs. `mvn test` catches it for the tested paths.
-- Don't use the Modeler's "Publish"/app deployment: that deploys to the Modeler's own engine, not to this app.
-- If the script is blocked by execution policy: `powershell -ExecutionPolicy Bypass -File .\scripts\designer.ps1 export`.
-- Stop it with `docker compose --profile designer down`. `docker compose down -v` also deletes the Modeler's models.
+- The catalogue is code: a new kind of step means a new method on `ExpenseActions` and an entry in `ProcessModelCatalog`.
+- The demo only starts `expenseApproval` (on submit). Other keys can be published, but nothing starts them yet.
+- On PostgreSQL, a changed BPMN file in the project is deployed again at startup and becomes the latest version,
+  above what was published from the modeller. Publish from the modeller again, or put the downloaded XML in the project.
 
 ## Try it (PowerShell)
 
@@ -309,7 +319,7 @@ Invoke-RestMethod -Method Post "http://localhost:8080/tasks/$($t.taskId)/form" -
 | Concept | Where |
 |---|---|
 | `RuntimeService.startProcessInstanceByKey` | starts a process with variables |
-| Exclusive gateway + `${amount > 100}` | routing on variables |
+| Exclusive gateway + `${amount <= 100}`, default flow to the managers | routing on variables; the default is taken when no condition is true |
 | Service task with `flowable:expression` | calls a Spring bean |
 | User task with `candidateGroups` | waits for a human; queried via `TaskService` |
 | `HistoryService` | inspect finished processes |
@@ -319,5 +329,5 @@ Invoke-RestMethod -Method Post "http://localhost:8080/tasks/$($t.taskId)/form" -
 
 ## Next steps to explore
 
-- Open the BPMN file in the Flowable Modeler or the Flowable VS Code / Eclipse plugin to see it as a diagram.
+- Add a step to the catalogue (a new `ExpenseActions` method) and use it from the Process modeller.
 - Add `flowable-spring-boot-starter-process-rest` to get Flowable's full REST API.

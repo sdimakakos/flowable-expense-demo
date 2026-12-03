@@ -6,8 +6,6 @@
   .\run.ps1 dev        # app on in-memory H2
 .EXAMPLE
   .\run.ps1 start      # PostgreSQL in Docker + app on it
-.EXAMPLE
-  .\run.ps1 full       # PostgreSQL + Flowable Modeler + app
 
 .NOTES
   Finds a JDK matching <java.version> in pom.xml and uses it for this run only,
@@ -28,13 +26,10 @@ Set-Location $root
 $commands = [ordered]@{
     'dev'     = 'Run the app on in-memory H2 (data lost on stop)'
     'start'   = 'Start PostgreSQL in Docker, run the app on it (data kept)'
-    'full'    = 'Start PostgreSQL + Flowable Modeler, run the app on PostgreSQL'
     'test'    = 'Run the tests (H2, no Docker needed)'
     'build'   = 'Build the jar into target/ (runs the tests)'
     'stop'    = 'Stop the Docker containers (keeps the data)'
     'reset'   = 'Stop the Docker containers and DELETE all their data (asks first)'
-    'import'  = 'Load the project BPMN into the Modeler (first time)'
-    'export'  = 'Write the Modeler''s BPMN back into the project'
     'help'    = 'List the commands'
 }
 
@@ -42,7 +37,7 @@ function Show-Help {
     Write-Host "Usage: .\run.ps1 <command>`n"
     foreach ($c in $commands.Keys) { Write-Host ('  {0,-8} {1}' -f $c, $commands[$c]) }
     Write-Host "`nApp: http://localhost:8080 (anna / nikos / maria, password: demo)"
-    Write-Host 'Modeler: http://localhost:8081/flowable-ui/modeler (admin / test), with "full"'
+    Write-Host 'Process modeller and form builder: in the app, as maria (manager)'
 }
 
 function Get-JdkMajor([string]$jdkHome) {
@@ -92,8 +87,15 @@ function Test-Docker {
 
 function Assert-Docker {
     if (Test-Docker) { return }
-    $desktop = "$env:ProgramFiles\Docker\Docker\Docker Desktop.exe"
-    if (-not (Test-Path $desktop)) { throw 'Docker is not running. Start Docker Desktop, then try again.' }
+    # Machine-wide install, per-user install, or next to the docker CLI on the PATH (<install>\resources\bin\docker.exe)
+    $candidates = @(
+        "$env:ProgramFiles\Docker\Docker\Docker Desktop.exe",
+        "$env:LOCALAPPDATA\Programs\DockerDesktop\Docker Desktop.exe"
+    )
+    $cli = Get-Command docker -ErrorAction SilentlyContinue
+    if ($cli) { $candidates += Join-Path (Split-Path (Split-Path (Split-Path $cli.Source))) 'Docker Desktop.exe' }
+    $desktop = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+    if (-not $desktop) { throw 'Docker is not running, and Docker Desktop was not found. Start it, then try again.' }
     Write-Host 'Docker is not running: starting Docker Desktop (can take a minute)...'
     Start-Process $desktop
     $deadline = (Get-Date).AddMinutes(3)
@@ -125,26 +127,18 @@ try {
 switch ($Command) {
     'dev'    { Start-App $null }
     'start'  { Assert-Docker; Invoke-Native docker @('compose', 'up', '-d', '--wait'); Start-App 'postgres' }
-    'full'   {
-        Assert-Docker
-        Invoke-Native docker @('compose', '--profile', 'designer', 'up', '-d', '--wait')
-        Write-Host 'Modeler: http://localhost:8081/flowable-ui/modeler (admin / test)'
-        Start-App 'postgres'
-    }
     'test'   { Use-ProjectJdk; Invoke-Native mvn (@('test') + $Rest) }
     'build'  { Use-ProjectJdk; Invoke-Native mvn (@('package') + $Rest) }
     'stop'   {
         if (-not (Test-Docker)) { Write-Host 'Docker is not running, so nothing to stop.'; return }
-        Invoke-Native docker @('compose', '--profile', 'designer', 'down')
+        Invoke-Native docker @('compose', 'down')
     }
     'reset'  {
         Assert-Docker
-        $answer = Read-Host 'Delete ALL PostgreSQL data (expenses, processes, saved forms, Modeler models)? Type yes'
+        $answer = Read-Host 'Delete ALL PostgreSQL data (expenses, processes, saved forms and models)? Type yes'
         if ($answer -ne 'yes') { Write-Host 'Cancelled.'; return }
-        Invoke-Native docker @('compose', '--profile', 'designer', 'down', '-v')
+        Invoke-Native docker @('compose', 'down', '-v')
     }
-    'import' { & (Join-Path $root 'scripts\designer.ps1') import @Rest }
-    'export' { & (Join-Path $root 'scripts\designer.ps1') export @Rest }
     'help'   { Show-Help }
     default  { Write-Host "Unknown command '$Command'.`n"; Show-Help; exit 1 }
 }
